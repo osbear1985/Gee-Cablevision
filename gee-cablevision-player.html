@@ -60,6 +60,7 @@ body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-sha
 #channelNav.visible{display:flex}
 .channel-arrow{pointer-events:auto;width:42px;height:58px;padding:0;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(0,0,0,.12);color:rgba(255,255,255,.5);font-size:1.55rem;box-shadow:none;opacity:.2;transition:opacity .2s,background .2s}
 .channel-arrow:hover,.channel-arrow:focus-visible{opacity:.95;background:rgba(0,0,0,.72);color:#fff}
+.modal.fit-active #channelNav{position:fixed;inset:0;z-index:21;padding:0 16px;pointer-events:none}
 #categoryList{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin:16px 0}
 .category-option{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text)}
 .category-option input{width:18px;height:18px;accent-color:var(--glow)}
@@ -212,6 +213,7 @@ async function start(){
     const arr=x=>Array.isArray(x)?x:[];
     const [mc,sc,m,s,lc,ls]=await Promise.all([api('get_vod_categories'),api('get_series_categories'),api('get_vod_streams'),api('get_series'),api('get_live_categories').catch(()=>[]),api('get_live_streams').catch(()=>[])]);
     S.cats.m=mc||[];S.cats.s=sc||[];S.cats.l=arr(lc);
+    const savedCats=LS.get('gee-categories:'+S.srv+S.u,{});['m','s','l'].forEach(k=>{S.selectedCats[k]=Array.isArray(savedCats[k])?savedCats[k].map(String):null});
     S.m=(m||[]).map(x=>({t:'m',id:x.stream_id,name:x.name||'',img:x.stream_icon,cat:String(x.category_id),ext:x.container_extension||'mp4'}));
     S.s=(s||[]).map(x=>({t:'s',id:x.series_id,name:x.name||'',img:x.cover,cat:String(x.category_id)}));
     S.l=arr(ls).map(x=>({t:'l',id:x.stream_id,name:x.name||'',img:x.stream_icon,cat:String(x.category_id)}));
@@ -226,7 +228,7 @@ function fillCats(){
   const o=document.createElement('option');o.value='';o.textContent='All categories';sel.appendChild(o);
   const list=S.tab==='f'?[]:S.cats[S.tab];
   list.forEach(c=>{const x=document.createElement('option');x.value=String(c.category_id);x.textContent=c.category_name;sel.appendChild(x)});
-  sel.disabled=S.tab==='f';sel.value=S.cat;
+  sel.disabled=S.tab==='f';sel.value=S.cat;$('manageCats').disabled=S.tab==='f';
 }
 function setTab(t){
   S.tab=t;S.cat='';S.lim=60;
@@ -241,6 +243,7 @@ function toggleFav(it){
 function render(){
   let list=S.tab==='f'?[...S.m,...S.s,...S.l].filter(isFav):S[S.tab];
   if(S.cat)list=list.filter(i=>i.cat===S.cat);
+  const selected=S.selectedCats[S.tab];if(S.tab!=='f'&&Array.isArray(selected))list=list.filter(i=>selected.includes(String(i.cat)));
   const q=S.q.toLowerCase();if(q)list=list.filter(i=>i.name.toLowerCase().includes(q));
   S.list=list;
   const g=$('grid');g.textContent='';
@@ -270,6 +273,33 @@ render=function(){const cur=$('grid');if(cur.tagName==='P'){const d=document.cre
 $('q').oninput=e=>{S.q=e.target.value;S.lim=60;render()};
 $('cat').onchange=e=>{S.cat=e.target.value;S.lim=60;render()};
 $('more').onclick=()=>{S.lim+=60;render()};
+let categoryDraft=[];
+function openCategoryManager(){
+  if(S.tab==='f')return;
+  const cats=S.cats[S.tab]||[];const saved=S.selectedCats[S.tab];
+  categoryDraft=Array.isArray(saved)?saved.slice():cats.map(c=>String(c.category_id));
+  drawCategoryManager();$('cm').hidden=false;
+}
+function drawCategoryManager(){
+  const box=$('categoryList');box.textContent='';
+  const cats=S.cats[S.tab]||[];
+  if(!cats.length){const p=document.createElement('p');p.className='empty';p.textContent='No categories were provided for this section.';box.appendChild(p);return}
+  cats.forEach(c=>{
+    const label=document.createElement('label');label.className='category-option';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=categoryDraft.includes(String(c.category_id));
+    cb.onchange=()=>{const id=String(c.category_id);categoryDraft=cb.checked?[...categoryDraft,id]:categoryDraft.filter(x=>x!==id)};
+    const name=document.createElement('span');name.textContent=c.category_name||'Unnamed category';label.append(cb,name);box.appendChild(label);
+  });
+}
+$('manageCats').onclick=openCategoryManager;
+$('checkAllCats').onclick=()=>{categoryDraft=(S.cats[S.tab]||[]).map(c=>String(c.category_id));drawCategoryManager()};
+$('uncheckAllCats').onclick=()=>{categoryDraft=[];drawCategoryManager()};
+function closeCategoryManager(){$('cm').hidden=true}
+$('cc').onclick=closeCategoryManager;$('cancelCats').onclick=closeCategoryManager;
+$('updateCats').onclick=()=>{
+  S.selectedCats[S.tab]=categoryDraft.slice();LS.set('gee-categories:'+S.srv+S.u,S.selectedCats);
+  S.cat='';$('cat').value='';S.lim=60;closeCategoryManager();render();
+};
 document.querySelectorAll('nav button[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
 const v=$('v');let curUrl=null,lastSave=0;
@@ -317,14 +347,14 @@ function noSound(){
 }
 v.onplaying=()=>{clearTimeout(aw);aw=setTimeout(noSound,5000)};
 function play(url,title,alt){
-  curUrl=url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
+  $('channelNav').classList.remove('visible');curUrl=url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
   const t=LS.get('gee-pos:'+url,0);
   tries=[nat(url,t)];if(alt)tries.push(viaHls(alt,t,'Trying a compatible stream…'));
   failMsg='This movie could not be played in the built-in player. The stream may be blocked by the provider, or its video/audio codec may not be supported by Android WebView. MP4 with H.264 video and AAC audio is the most compatible format.';
   next();
 }
 function playLive(it){
-  curUrl=null;lastLive=it;$('pt').textContent=it.name;say($('pmsg'),'');
+  $('channelNav').classList.add('visible');curUrl=null;lastLive=it;$('pt').textContent=it.name;say($('pmsg'),'');
   const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;
   tries=[viaHls(b+'.m3u8',0,'Connecting…'),viaTs(b+'.ts','Trying another stream type…')];
   failMsg='This channel could not be played in the built-in player. The provider may be returning a blocked stream, or this channel may use a format/codec the browser cannot decode. Try another channel; if all channels fail, the provider may not support browser/WebView playback.';
@@ -364,8 +394,10 @@ async function liveInfo(it){
 }
 function step(it,d){
   const l=S.list.filter(x=>x.t==='l'),i=l.findIndex(x=>x.id===it.id);
-  if(i>=0)playLive(l[(i+d+l.length)%l.length]);
+  if(i>=0&&l.length>1)playLive(l[(i+d+l.length)%l.length]);
 }
+$('prevChannel').onclick=()=>{if(lastLive)step(lastLive,-1)};
+$('nextChannel').onclick=()=>{if(lastLive)step(lastLive,1)};
 function openGuide(){
   if(S.tab!=='l'&&S.tab!=='f')setTab('l');
   glim=40;$('gm').scrollTop=0;buildGuide();$('gm').hidden=false;
@@ -447,7 +479,7 @@ $('fit').onclick=()=>{
 };
 function exitVideoFit(){if(!v.classList.contains('fit-screen'))return false;v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);return true}
 window.exitVideoFit=exitVideoFit;
-function closePlayer(){if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
+function closePlayer(){$('channelNav').classList.remove('visible');if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
 $('pc').onclick=closePlayer;
 
 const fmt=t=>t?new Date(Number(t)*1000).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'Unlimited';
