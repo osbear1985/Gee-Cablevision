@@ -350,7 +350,7 @@ function noSound(){
 }
 v.onplaying=()=>{clearTimeout(aw);aw=setTimeout(noSound,5000)};
 function play(url,title,alt){
-  $('channelNav').classList.remove('visible');curUrl=url;curCastUrl=alt||url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
+  $('channelNav').classList.remove('visible');curUrl=url;curCastUrl=url.toLowerCase().endsWith('.mp4')?url:(alt||url);lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
   const t=LS.get('gee-pos:'+url,0);
   tries=[nat(url,t)];if(alt)tries.push(viaHls(alt,t,'Trying a compatible stream…'));
   failMsg='This movie could not be played in the built-in player. The stream may be blocked by the provider, or its video/audio codec may not be supported by Android WebView. MP4 with H.264 video and AAC audio is the most compatible format.';
