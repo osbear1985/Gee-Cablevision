@@ -141,7 +141,7 @@ jobs:
           import android.widget.FrameLayout;
           import java.lang.reflect.Method;
           
-          public class MainActivity extends Activity {
+          public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
               private void installCrashLogger() {
                   Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
                       java.io.StringWriter writer = new java.io.StringWriter();
