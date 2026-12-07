@@ -142,6 +142,35 @@ jobs:
           import java.lang.reflect.Method;
           
           public class MainActivity extends Activity {
+              private void installCrashLogger() {
+                  Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+                      java.io.StringWriter writer = new java.io.StringWriter();
+                      error.printStackTrace(new java.io.PrintWriter(writer));
+                      getSharedPreferences("gee_cast_diagnostics", MODE_PRIVATE)
+                              .edit().putString("last_crash", writer.toString()).commit();
+                      android.os.Process.killProcess(android.os.Process.myPid());
+                      System.exit(10);
+                  });
+              }
+
+              private void showPreviousCrash() {
+                  String crash = getSharedPreferences("gee_cast_diagnostics", MODE_PRIVATE)
+                          .getString("last_crash", null);
+                  if (crash == null || crash.isEmpty()) return;
+                  getSharedPreferences("gee_cast_diagnostics", MODE_PRIVATE).edit()
+                          .remove("last_crash").apply();
+                  new android.app.AlertDialog.Builder(this)
+                          .setTitle("Previous Cast crash details")
+                          .setMessage(crash)
+                          .setPositiveButton("Copy details", (dialog, which) -> {
+                              android.content.ClipboardManager clipboard =
+                                      (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                              clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                      "Gee Cablevision crash details", crash));
+                          })
+                          .setNegativeButton("Close", null)
+                          .show();
+              }
               private WebView webView;
               private FrameLayout root;
               private String pendingCastUrl;
@@ -152,6 +181,7 @@ jobs:
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  installCrashLogger();
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
           
                   webView = new WebView(this);
@@ -210,6 +240,7 @@ jobs:
                   root.addView(webView, new FrameLayout.LayoutParams(
                           FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
                   setContentView(root);
+                  showPreviousCrash();
                   webView.loadUrl("file:///android_asset/index.html");
               }
           
