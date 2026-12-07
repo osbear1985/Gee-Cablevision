@@ -249,8 +249,6 @@ async function start(){
         const previous=S.l.find(ch=>String(ch.id)===String(savedId));
         if(previous){openItem(previous);return}
       }
-      const first=S.list.find(ch=>ch.t==='l')||S.l[0];
-      if(first)openItem(first);
     }
   }catch(err){say($('lmsg'),'Logged in, but the library failed to load: '+err.message,true)}
 }
@@ -531,7 +529,7 @@ document.addEventListener('keydown',e=>{
   if(!document.body.classList.contains('tv-mode'))return;
   if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
   if(e.target&&(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)))return;
-  if(!$('pm').hidden||!$('gm').hidden===false||!$('am').hidden===false)return;
+  if(e.target&&e.target.id==='v')return;
   const current=document.activeElement;
   const candidates=[...document.querySelectorAll('button:not([disabled]),[tabindex="0"],input:not([disabled]),select:not([disabled])')]
     .filter(el=>!el.closest('[hidden]')&&el.getClientRects().length);
