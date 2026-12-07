@@ -58,6 +58,10 @@ body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-sha
 .modal.fit-active .top{position:fixed;right:14px;bottom:14px;top:auto;left:auto;z-index:22;justify-content:flex-end;pointer-events:none;margin:0;gap:7px}
 .modal.fit-active .top>*{pointer-events:auto}
 .modal.fit-active .top h2{display:none}
+#cast{min-height:34px;padding:6px 9px;font-size:.75rem;border:1px solid rgba(190,234,255,.2);background:rgba(8,24,42,.12);color:rgba(230,244,255,.48);box-shadow:none;opacity:.22;transition:opacity .18s,background .18s}
+#cast:hover,#cast:focus-visible{opacity:.95;background:rgba(8,24,42,.8);color:#e6f4ff;border-color:rgba(190,234,255,.65)}
+.modal.fit-active #cast{position:fixed;top:14px;right:14px;z-index:23;min-height:32px;opacity:.2}
+.modal.fit-active #cast:hover,.modal.fit-active #cast:focus-visible{opacity:.95}
 .modal.fit-active #fit,.modal.fit-active #pc{min-height:34px;padding:6px 10px;font-size:.75rem;border:1px solid rgba(190,234,255,.22);background:rgba(8,24,42,.12);color:rgba(230,244,255,.5);box-shadow:none;opacity:.18;transition:opacity .18s,background .18s}
 .modal.fit-active .top:hover #fit,.modal.fit-active .top:hover #pc,.modal.fit-active #fit:focus-visible,.modal.fit-active #pc:focus-visible{opacity:.9;background:rgba(8,24,42,.78);color:#e6f4ff;border-color:rgba(190,234,255,.65)}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
@@ -128,7 +132,7 @@ dt{color:var(--muted)}dd{margin:0}
 
 <div class="modal" id="pm" hidden role="dialog" aria-modal="true" aria-label="Player">
 <div class="panel">
-<div class="top"><h2 id="pt"></h2><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
+<div class="top"><h2 id="pt"></h2><button class="ghost" id="cast" type="button" aria-label="Cast or mirror to a TV" title="Cast to TV">⌁ Cast</button><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
 <video id="v" controls playsinline></video>
 <p class="msg" id="pmsg" role="status"></p>
 <div id="eps"></div>
@@ -406,6 +410,14 @@ function openTrailer(title){
   if(window.Android&&typeof Android.openExternal==='function')Android.openExternal(url);
   else window.open(url,'_blank','noopener');
 }
+$('cast').onclick=()=>{
+  if(window.Android&&typeof Android.openCastSettings==='function'){
+    Android.openCastSettings();
+    say($('pmsg'),'Choose a compatible TV or screen-mirroring device in your phone settings. Some Roku and Fire TV models need screen mirroring enabled on the TV.');
+  }else{
+    say($('pmsg'),'TV casting from a browser depends on your device. On Android, open Quick Settings and choose Cast or Smart View.');
+  }
+};
 $('fit').onclick=()=>{
   const on=!v.classList.contains('fit-screen');
   v.classList.toggle('fit-screen',on);
