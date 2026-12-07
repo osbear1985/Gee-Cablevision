@@ -113,6 +113,7 @@ jobs:
           import android.webkit.JavascriptInterface;
           import android.content.Intent;
           import android.net.Uri;
+          import android.provider.Settings;
           import android.view.WindowManager;
 
           public class MainActivity extends Activity {
@@ -148,6 +149,20 @@ jobs:
                                   startActivity(new Intent(Intent.ACTION_VIEW, uri));
                               }
                           } catch (Exception ignored) { }
+                      }
+                      @JavascriptInterface
+                      public void openCastSettings() {
+                          try {
+                              Intent intent = new Intent(Settings.ACTION_CAST_SETTINGS);
+                              if (intent.resolveActivity(getPackageManager()) != null) {
+                                  startActivity(intent);
+                              } else {
+                                  startActivity(new Intent(Settings.ACTION_SETTINGS));
+                              }
+                          } catch (Exception ignored) {
+                              try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                              catch (Exception ignoredAgain) { }
+                          }
                       }
                   }, "Android");
                   setContentView(webView);
