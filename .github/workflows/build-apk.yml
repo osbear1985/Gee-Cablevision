@@ -42,6 +42,36 @@ jobs:
         run: |
           mkdir -p app/src/main/assets app/src/main/java/com/geecablevision/player app/src/main/res/values
           cp gee-cablevision-player.html app/src/main/assets/index.html
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFilter
+          S = 1024
+          base = Image.new("RGB", (S, S))
+          px = base.load()
+          for y in range(S):
+              for x in range(S):
+                  d = ((x-S/2)**2 + (y-S/2)**2)**0.5 / 724
+                  glow = max(0, 1-d)
+                  px[x,y] = (int(1+2*glow), int(8+9*glow), int(20+23*glow))
+          glow = Image.new("RGBA", (S,S), (0,0,0,0))
+          for blur, color, width in [(34,(0,70,255,100),100),(22,(0,150,255,150),70),(9,(0,210,255,220),44),(0,(95,235,255,255),20)]:
+              layer = Image.new("RGBA",(S,S),(0,0,0,0))
+              d = ImageDraw.Draw(layer)
+              d.arc((145,145,879,879), start=38, end=322, fill=color, width=width)
+              d.line((510,512,820,512), fill=color, width=width)
+              d.line((820,512,820,790), fill=color, width=width)
+              if blur:
+                  layer = layer.filter(ImageFilter.GaussianBlur(blur))
+              glow = Image.alpha_composite(glow, layer)
+          base = Image.alpha_composite(base.convert("RGBA"), glow)
+          # Bright central flare at the G crossbar
+          flare = Image.new("RGBA",(S,S),(0,0,0,0))
+          fd = ImageDraw.Draw(flare)
+          fd.ellipse((485,485,535,535), fill=(170,250,255,255))
+          flare = flare.filter(ImageFilter.GaussianBlur(28))
+          base = Image.alpha_composite(base, flare)
+          base.convert("RGB").resize((512,512),Image.Resampling.LANCZOS).save("app/src/main/res/mipmap-nodpi/ic_launcher.png", optimize=True)
+          PY
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -106,7 +136,9 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
                   android:allowBackup="false"
-                  android:label="Gee Cablevision Cast Test"
+                  android:label="Gee Cablevision and VOD"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
                   android:theme="@style/AppTheme"
                   android:usesCleartextTraffic="true">
                   <meta-data
@@ -519,9 +551,12 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Rename APK for sharing
+        run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Gee Cablevision and VOD.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Gee-Cablevision-GoogleTV-Test-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Gee-Cablevision-and-VOD-APK
+          path: "app/build/outputs/apk/debug/Gee Cablevision and VOD.apk"
           if-no-files-found: error
