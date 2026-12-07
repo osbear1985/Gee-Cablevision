@@ -156,7 +156,7 @@ dt{color:var(--muted)}dd{margin:0}
 
 <div class="modal" id="pm" hidden role="dialog" aria-modal="true" aria-label="Player">
 <div class="panel">
-<div class="top"><h2 id="pt"></h2><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
+<div class="top"><h2 id="pt"></h2><button class="ghost" id="cast" type="button" aria-label="Cast to Google TV" title="Cast to Google TV">⌁ Cast</button><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
 <div class="player-stage"><video id="v" controls playsinline></video><div id="channelNav" aria-label="Live TV channel navigation"><button class="channel-arrow" id="prevChannel" type="button" aria-label="Previous channel" title="Previous channel">‹</button><button class="channel-arrow" id="nextChannel" type="button" aria-label="Next channel" title="Next channel">›</button></div></div>
 <p class="msg" id="pmsg" role="status"></p>
 <div id="eps"></div>
@@ -305,7 +305,7 @@ $('updateCats').onclick=()=>{
 };
 document.querySelectorAll('nav button[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
-const v=$('v');let curUrl=null,lastSave=0;
+const v=$('v');let curUrl=null,curCastUrl=null,lastSave=0;
 let eng=null,tries=[],gen=0,failMsg='',aw=0,lastLive=null,gio=null,glim=40;
 const loaded={};
 const loadScript=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>{delete loaded[src];no(new Error('load'))};document.head.appendChild(sc)}));
@@ -350,7 +350,7 @@ function noSound(){
 }
 v.onplaying=()=>{clearTimeout(aw);aw=setTimeout(noSound,5000)};
 function play(url,title,alt){
-  $('channelNav').classList.remove('visible');curUrl=url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
+  $('channelNav').classList.remove('visible');curUrl=url;curCastUrl=url.toLowerCase().endsWith('.mp4')?url:(alt||url);lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
   const t=LS.get('gee-pos:'+url,0);
   tries=[nat(url,t)];if(alt)tries.push(viaHls(alt,t,'Trying a compatible stream…'));
   failMsg='This movie could not be played in the built-in player. The stream may be blocked by the provider, or its video/audio codec may not be supported by Android WebView. MP4 with H.264 video and AAC audio is the most compatible format.';
@@ -358,7 +358,7 @@ function play(url,title,alt){
 }
 function playLive(it){
   $('channelNav').classList.add('visible');curUrl=null;lastLive=it;$('pt').textContent=it.name;say($('pmsg'),'');
-  const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;
+  const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;curCastUrl=b+'.m3u8';
   tries=[viaHls(b+'.m3u8',0,'Connecting…'),viaTs(b+'.ts','Trying another stream type…')];
   failMsg='This channel could not be played in the built-in player. The provider may be returning a blocked stream, or this channel may use a format/codec the browser cannot decode. Try another channel; if all channels fail, the provider may not support browser/WebView playback.';
   next();liveInfo(it);
@@ -465,6 +465,17 @@ function openTrailer(title){
   if(window.Android&&typeof Android.openExternal==='function')Android.openExternal(url);
   else window.open(url,'_blank','noopener');
 }
+$('cast').onclick=()=>{
+  if(!curCastUrl){say($('pmsg'),'Start a movie, series episode, or live channel before casting.',true);return}
+  if(window.Android&&typeof Android.prepareCast==='function'&&typeof Android.openCastDialog==='function'){
+    const mime=curCastUrl.toLowerCase().includes('.m3u8')?'application/x-mpegURL':(curCastUrl.toLowerCase().includes('.mp4')?'video/mp4':'video/*');
+    Android.prepareCast(curCastUrl,$('pt').textContent,mime,!!lastLive);
+    Android.openCastDialog();
+    say($('pmsg'),'Choose your Google TV. After the TV starts playing, your phone screen can turn off.');
+  }else{
+    say($('pmsg'),'Direct Google TV casting is available in the Android app.',true);
+  }
+};
 $('fit').onclick=()=>{
   const on=!v.classList.contains('fit-screen');
   v.classList.toggle('fit-screen',on);
@@ -474,7 +485,7 @@ $('fit').onclick=()=>{
 };
 function exitVideoFit(){if(!v.classList.contains('fit-screen'))return false;v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);return true}
 window.exitVideoFit=exitVideoFit;
-function closePlayer(){$('channelNav').classList.remove('visible');if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
+function closePlayer(){$('channelNav').classList.remove('visible');curCastUrl=null;if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
 $('pc').onclick=closePlayer;
 
 const fmt=t=>t?new Date(Number(t)*1000).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'Unlimited';
