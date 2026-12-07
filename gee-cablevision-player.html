@@ -46,6 +46,8 @@ body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-sha
 .tile:hover,.tile:focus-visible{border-color:var(--glow);box-shadow:0 0 18px rgba(42,168,255,.5)}
 .tile img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#06111f}
 .tile span{display:block;padding:8px 10px;font-size:.85rem;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poster-trailer{position:absolute;left:8px;bottom:44px;z-index:2;padding:5px 8px;border:1px solid rgba(255,255,255,.25);border-radius:6px;background:rgba(2,10,20,.72);color:#fff;font-size:.72rem;font-weight:500;box-shadow:none;opacity:.88}
+.poster-trailer:hover,.poster-trailer:focus-visible{opacity:1;background:rgba(2,10,20,.94)}
 .star{position:absolute;top:6px;right:6px;width:34px;height:34px;padding:0;border-radius:50%;background:rgba(2,10,20,.75);box-shadow:none;font-size:1.1rem;color:var(--core)}
 .more{display:block;margin:0 auto 32px}
 .empty{padding:30px clamp(14px,3vw,32px);color:var(--muted)}
@@ -53,10 +55,11 @@ body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-sha
 .panel{max-width:960px;margin:0 auto}
 .panel video{width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:12px;box-shadow:0 0 40px rgba(42,168,255,.25)}
 .panel video.fit-screen{position:fixed;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;aspect-ratio:auto;object-fit:contain;z-index:20;border:0;border-radius:0;background:#000}
-.modal.fit-active .top{position:fixed;top:10px;left:10px;right:10px;z-index:22;justify-content:flex-end;pointer-events:none}
+.modal.fit-active .top{position:fixed;right:14px;bottom:14px;top:auto;left:auto;z-index:22;justify-content:flex-end;pointer-events:none;margin:0;gap:7px}
 .modal.fit-active .top>*{pointer-events:auto}
 .modal.fit-active .top h2{display:none}
-.modal.fit-active #fit,.modal.fit-active #pc{background:rgba(8,24,42,.94);border:2px solid var(--glow);box-shadow:0 0 18px rgba(42,168,255,.7)}
+.modal.fit-active #fit,.modal.fit-active #pc{min-height:34px;padding:6px 10px;font-size:.75rem;border:1px solid rgba(190,234,255,.22);background:rgba(8,24,42,.12);color:rgba(230,244,255,.5);box-shadow:none;opacity:.18;transition:opacity .18s,background .18s}
+.modal.fit-active .top:hover #fit,.modal.fit-active .top:hover #pc,.modal.fit-active #fit:focus-visible,.modal.fit-active #pc:focus-visible{opacity:.9;background:rgba(8,24,42,.78);color:#e6f4ff;border-color:rgba(190,234,255,.65)}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .top h2{flex:1;margin:0;font-size:1.2rem;font-weight:500}
 #eps{margin-top:14px}
@@ -125,7 +128,7 @@ dt{color:var(--muted)}dd{margin:0}
 
 <div class="modal" id="pm" hidden role="dialog" aria-modal="true" aria-label="Player">
 <div class="panel">
-<div class="top"><h2 id="pt"></h2><button class="ghost" id="trailer" type="button" hidden>Watch trailer</button><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
+<div class="top"><h2 id="pt"></h2><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
 <video id="v" controls playsinline></video>
 <p class="msg" id="pmsg" role="status"></p>
 <div id="eps"></div>
@@ -152,9 +155,15 @@ async function api(action,extra){
   const p=new URLSearchParams({username:S.u,password:S.p});
   if(action)p.set('action',action);
   for(const k in (extra||{}))p.set(k,extra[k]);
-  const r=await fetch(S.srv+'/player_api.php?'+p);
-  if(!r.ok)throw new Error('Server answered '+r.status);
-  return r.json();
+  const endpoint=S.srv+'/player_api.php?'+p;
+  const r=await fetch(endpoint,{headers:{'Accept':'application/json'}});
+  if(!r.ok)throw new Error('Server answered HTTP '+r.status+' for player_api.php');
+  const body=await r.text();
+  try{return JSON.parse(body)}catch(e){
+    const preview=body.trim().slice(0,80).replace(/\\s+/g,' ');
+    if(/^<!doctype html|^<html/i.test(body.trim()))throw new Error('The server returned an HTML webpage instead of IPTV JSON. Check that the Server URL is the provider portal address (not its website/login page) and that it supports /player_api.php. If the URL is correct, the provider may block API requests from browser apps.');
+    throw new Error('The server response was not valid JSON. Check the portal URL and provider API access. Response begins: '+preview);
+  }
 }
 function norm(u){u=u.trim();if(!/^https?:\/\//i.test(u))u='http://'+u;return u.replace(/\/+$/,'')}
 
@@ -221,7 +230,12 @@ function render(){
     const sp=document.createElement('span');sp.textContent=it.name;
     b.append(im,sp);b.onclick=()=>openItem(it);
     const st=document.createElement('button');st.className='star';st.type='button';st.textContent=isFav(it)?'★':'☆';st.setAttribute('aria-label',isFav(it)?'Remove favorite':'Add favorite');st.onclick=e=>{e.stopPropagation();toggleFav(it)};
-    w.append(b,st);g.appendChild(w);
+    w.append(b,st);
+    if(it.t==='m'||it.t==='s'){
+      const tr=document.createElement('button');tr.type='button';tr.className='poster-trailer';tr.textContent='▶ Trailer';tr.setAttribute('aria-label','Watch '+it.name+' trailer on YouTube');
+      tr.onclick=e=>{e.stopPropagation();openTrailer(it.name)};w.appendChild(tr);
+    }
+    g.appendChild(w);
   });
   $('more').hidden=list.length<=S.lim;
 }
@@ -282,14 +296,14 @@ function play(url,title,alt){
   curUrl=url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
   const t=LS.get('gee-pos:'+url,0);
   tries=[nat(url,t)];if(alt)tries.push(viaHls(alt,t,'Trying a compatible stream…'));
-  failMsg='This file could not be played in the browser. MP4 plays best; some MKV files (HEVC video, AC3/DTS audio) need the Android app or an external player.';
+  failMsg='This movie could not be played in the built-in player. The stream may be blocked by the provider, or its video/audio codec may not be supported by Android WebView. MP4 with H.264 video and AAC audio is the most compatible format.';
   next();
 }
 function playLive(it){
   curUrl=null;lastLive=it;$('pt').textContent=it.name;say($('pmsg'),'');
   const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;
   tries=[viaHls(b+'.m3u8',0,'Connecting…'),viaTs(b+'.ts','Trying another stream type…')];
-  failMsg='This channel could not be played. The server may not offer a browser-friendly stream for it.';
+  failMsg='This channel could not be played in the built-in player. The provider may be returning a blocked stream, or this channel may use a format/codec the browser cannot decode. Try another channel; if all channels fail, the provider may not support browser/WebView playback.';
   next();liveInfo(it);
 }
 const b64=x=>{try{return new TextDecoder().decode(Uint8Array.from(atob(x),c=>c.charCodeAt(0)))}catch(e){return x||''}};
@@ -364,7 +378,6 @@ $('gd').onclick=openGuide;$('gc').onclick=()=>{$('gm').hidden=true};
 v.ontimeupdate=()=>{if(curUrl&&Date.now()-lastSave>4000){lastSave=Date.now();LS.set('gee-pos:'+curUrl,v.currentTime)}};
 async function openItem(it){
   $('pm').hidden=false;$('eps').textContent='';
-  $('trailer').hidden=it.t==='l';
   $('v').classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';
   if(it.t==='l'){playLive(it);return}
   if(it.t==='m'){const u=`${S.srv}/movie/${S.u}/${S.p}/${it.id}`;play(`${u}.${it.ext}`,it.name,`${u}.m3u8`);return}
@@ -388,14 +401,11 @@ async function openItem(it){
     });
   }catch(err){say($('pmsg'),'Could not load episodes: '+err.message,true)}
 }
-function watchTrailer(){
-  const title=$('pt').textContent.trim();
-  if(!title)return;
+function openTrailer(title){
   const url='https://www.youtube.com/results?search_query='+encodeURIComponent(title+' official trailer');
   if(window.Android&&typeof Android.openExternal==='function')Android.openExternal(url);
   else window.open(url,'_blank','noopener');
 }
-$('trailer').onclick=watchTrailer;
 $('fit').onclick=()=>{
   const on=!v.classList.contains('fit-screen');
   v.classList.toggle('fit-screen',on);
