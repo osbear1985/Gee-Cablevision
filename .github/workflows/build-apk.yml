@@ -74,7 +74,7 @@ jobs:
               namespace 'com.geecablevision.player'
               compileSdk 35
               defaultConfig {
-                  applicationId 'com.geecablevision.player'
+                  applicationId 'com.geecablevision.player.casttest'
                   minSdk 24
                   targetSdk 28
                   versionCode 3
@@ -95,7 +95,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
                   android:allowBackup="false"
-                  android:label="Gee Cablevision"
+                  android:label="Gee Cablevision Cast Test"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="true">
                   <meta-data
