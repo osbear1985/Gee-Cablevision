@@ -336,16 +336,31 @@ jobs:
                       }
                       if (routeButton == null) {
                           routeButton = new MediaRouteButton(activity);
-                          routeButton.setAlpha(0.01f);
+                          routeButton.setAlpha(0.12f);
                           routeButton.setContentDescription("Choose Google Cast device");
+                          int buttonSize = (int) (48 * activity.getResources().getDisplayMetrics().density);
                           FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                                  1, 1, Gravity.TOP | Gravity.START);
+                                  buttonSize, buttonSize, Gravity.TOP | Gravity.END);
                           root.addView(routeButton, params);
                           CastButtonFactory.setUpMediaRouteButton(activity, routeButton);
                       }
                       CastSession current = castContext.getSessionManager().getCurrentCastSession();
-                      if (current != null) loadPendingMedia();
-                      else routeButton.performClick();
+                      if (current != null) {
+                          loadPendingMedia();
+                      } else {
+                          routeButton.post(() -> {
+                              try {
+                                  if (routeButton != null && routeButton.isAttachedToWindow()
+                                          && routeButton.isEnabled()) {
+                                      routeButton.performClick();
+                                  } else {
+                                      status("The Cast device picker is not ready. Tap Cast again.", true);
+                                  }
+                              } catch (Throwable pickerError) {
+                                  status("Could not open the Google Cast device picker. Please try again.", true);
+                              }
+                          });
+                      }
                   } catch (Throwable error) {
                       status("Google Cast is unavailable. Make sure Google Play services is updated and your TV supports Chromecast built in.", true);
                   }
