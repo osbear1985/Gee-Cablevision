@@ -175,7 +175,7 @@ const $=id=>document.getElementById(id);
 const S={srv:'',u:'',p:'',tab:'m',cat:'',q:'',lim:60,m:[],s:[],l:[],list:[],cats:{m:[],s:[],l:[]},selectedCats:{m:null,s:null,l:null},favs:[]};
 const LS={get(k,d){try{const x=localStorage.getItem(k);return x==null?d:JSON.parse(x)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
-function say(el,t,e){el.textContent=t;el.className='msg'+(e?' err':'')}
+function say(el,t,e){el.textContent=t;el.className='msg'+(e?' err':'')} window.geeCastStatus=(t,e)=>say($('pmsg'),t,!!e)
 function setDisplayMode(tv){document.body.classList.toggle('tv-mode',tv);$('displayMode').textContent=tv?'Mobile mode':'TV mode';$('displayMode').setAttribute('aria-pressed',String(tv));LS.set('gee-display-tv',tv)}
 $('displayMode').onclick=()=>setDisplayMode(!document.body.classList.contains('tv-mode'));
 setDisplayMode(LS.get('gee-display-tv',false));
