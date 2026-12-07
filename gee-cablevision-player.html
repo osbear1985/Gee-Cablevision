@@ -42,6 +42,25 @@ body.tv-mode .tile span{font-size:1.05rem;padding:14px}
 body.tv-mode button{min-height:52px;font-size:1rem}
 body.tv-mode header input{min-width:220px}
 body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-shadow:0 0 0 5px rgba(42,168,255,.35)}
+/* Television layout: fixed left navigation, wide poster/channel rows, clear remote focus */
+body.tv-mode{min-height:100vh}
+body.tv-mode header{padding:18px 34px 18px 286px;min-height:88px}
+body.tv-mode nav{position:fixed;z-index:4;left:0;top:88px;bottom:0;width:250px;padding:24px 16px;display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(4,16,31,.97);border-right:1px solid var(--line);overflow-y:auto}
+body.tv-mode nav button{text-align:left;justify-content:flex-start;padding:15px 18px;border-radius:9px;font-size:1.08rem}
+body.tv-mode .bar{margin-left:250px;padding:22px 34px 0}
+body.tv-mode #grid{margin-left:250px;padding:22px 34px 34px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px}
+body.tv-mode .tile{border-radius:13px}
+body.tv-mode .tile img{aspect-ratio:16/10;object-fit:contain}
+body.tv-mode .tile span{font-size:1rem;padding:13px}
+body.tv-mode .star{width:42px;height:42px}
+body.tv-mode .poster-trailer{font-size:.82rem;padding:8px 11px}
+body.tv-mode .more{margin-left:calc(250px + 34px)}
+body.tv-mode #displayMode{min-width:110px}
+body.tv-mode .modal .panel{max-width:1280px}
+body.tv-mode #pm{padding:22px}
+body.tv-mode #gm .panel{max-width:1400px}
+@media(max-width:800px){body.tv-mode header{padding-left:18px}body.tv-mode nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}body.tv-mode .bar,body.tv-mode #grid{margin-left:0;padding-left:18px;padding-right:18px}}
+
 #displayMode{white-space:nowrap}
 .tile{padding:0;display:block;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:none;position:relative}
 .tile:hover,.tile:focus-visible{border-color:var(--glow);box-shadow:0 0 18px rgba(42,168,255,.5)}
@@ -222,7 +241,17 @@ async function start(){
     S.l=arr(ls).map(x=>({t:'l',id:x.stream_id,name:x.name||'',img:x.stream_icon,cat:String(x.category_id)}));
     S.favs=LS.get('gee-favs:'+S.srv+S.u,[]);
     $('login').hidden=true;$('app').hidden=false;
-    setTab('m');
+    const tvMode=LS.get('gee-display-tv',false);
+    setTab(tvMode?'l':'m');
+    if(tvMode){
+      const savedId=LS.get('gee-last-live:'+S.srv+S.u,null);
+      if(savedId!=null){
+        const previous=S.l.find(ch=>String(ch.id)===String(savedId));
+        if(previous){openItem(previous);return}
+      }
+      const first=S.list.find(ch=>ch.t==='l')||S.l[0];
+      if(first)openItem(first);
+    }
   }catch(err){say($('lmsg'),'Logged in, but the library failed to load: '+err.message,true)}
 }
 
@@ -357,7 +386,7 @@ function play(url,title,alt){
   next();
 }
 function playLive(it){
-  $('channelNav').classList.add('visible');curUrl=null;lastLive=it;$('pt').textContent=it.name;say($('pmsg'),'');
+  $('channelNav').classList.add('visible');curUrl=null;lastLive=it;LS.set('gee-last-live:'+S.srv+S.u,String(it.id));$('pt').textContent=it.name;say($('pmsg'),'');
   const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;curCastUrl=b+'.m3u8';
   tries=[viaHls(b+'.m3u8',0,'Connecting…'),viaTs(b+'.ts','Trying another stream type…')];
   failMsg='This channel could not be played in the built-in player. The provider may be returning a blocked stream, or this channel may use a format/codec the browser cannot decode. Try another channel; if all channels fail, the provider may not support browser/WebView playback.';
@@ -498,6 +527,24 @@ $('acct').onclick=()=>{
 };
 $('ac').onclick=()=>$('am').hidden=true;
 $('out').onclick=()=>{LS.del('gee-login');closePlayer();$('gm').hidden=true;$('app').hidden=true;$('login').hidden=false;$('pwd').value='';say($('lmsg'),'')};
+document.addEventListener('keydown',e=>{
+  if(!document.body.classList.contains('tv-mode'))return;
+  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+  if(e.target&&(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)))return;
+  if(!$('pm').hidden||!$('gm').hidden===false||!$('am').hidden===false)return;
+  const current=document.activeElement;
+  const candidates=[...document.querySelectorAll('button:not([disabled]),[tabindex="0"],input:not([disabled]),select:not([disabled])')]
+    .filter(el=>!el.closest('[hidden]')&&el.getClientRects().length);
+  if(!candidates.length)return;
+  const a=current&&current.getBoundingClientRect?current.getBoundingClientRect():null;
+  if(!a||!candidates.includes(current)){candidates[0].focus();e.preventDefault();return}
+  const ax=a.left+a.width/2,ay=a.top+a.height/2;
+  const options=candidates.filter(el=>el!==current).map(el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,dx=x-ax,dy=y-ay;let primary,secondary;
+    if(e.key==='ArrowRight'){primary=dx;secondary=Math.abs(dy)}else if(e.key==='ArrowLeft'){primary=-dx;secondary=Math.abs(dy)}else if(e.key==='ArrowDown'){primary=dy;secondary=Math.abs(dx)}else{primary=-dy;secondary=Math.abs(dx)}
+    return {el,score:primary>0?primary+secondary*2:Infinity};
+  }).sort((x,y)=>x.score-y.score);
+  if(options[0]&&Number.isFinite(options[0].score)){options[0].el.focus();e.preventDefault()}
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('pm').hidden)closePlayer();else if(!$('gm').hidden)$('gm').hidden=true;else $('am').hidden=true}});
 
 const saved=LS.get('gee-login',null);
