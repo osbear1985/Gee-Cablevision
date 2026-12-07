@@ -46,6 +46,7 @@ nav button[aria-pressed=true]{background:linear-gradient(#1469b5,#0d4378);border
 .modal{position:fixed;inset:0;background:rgba(2,10,20,.92);overflow:auto;padding:clamp(12px,3vw,32px);z-index:5}
 .panel{max-width:960px;margin:0 auto}
 .panel video{width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:12px;box-shadow:0 0 40px rgba(42,168,255,.25)}
+.panel video.fit-screen{position:fixed;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;aspect-ratio:auto;object-fit:contain;z-index:20;border:0;border-radius:0;background:#000}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .top h2{flex:1;margin:0;font-size:1.2rem;font-weight:500}
 #eps{margin-top:14px}
@@ -74,14 +75,6 @@ dt{color:var(--muted)}dd{margin:0}
 <h1>Gee Cablevision</h1>
 </div>
 <p>Log in with your account</p>
-<label>Choose saved server
-<select id="serverPreset">
-<option value="">Select a server…</option>
-<option value="http://gotdark.org:80">Server 1 — gotdark.org</option>
-<option value="http://138.199.41.89:22161">Server 2 — 138.199.41.89</option>
-<option value="custom">Enter another server manually</option>
-</select>
-</label>
 <label>Server URL<input id="srv" type="url" placeholder="http://example.com:8080" required></label>
 <label>Username<input id="usr" type="text" autocomplete="username" required></label>
 <label>Password<input id="pwd" type="password" autocomplete="current-password" required></label>
@@ -121,7 +114,7 @@ dt{color:var(--muted)}dd{margin:0}
 
 <div class="modal" id="pm" hidden role="dialog" aria-modal="true" aria-label="Player">
 <div class="panel">
-<div class="top"><h2 id="pt"></h2><button class="ghost" id="pc" type="button">Close</button></div>
+<div class="top"><h2 id="pt"></h2><button class="ghost" id="trailer" type="button" hidden>Watch trailer</button><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
 <video id="v" controls playsinline></video>
 <p class="msg" id="pmsg" role="status"></p>
 <div id="eps"></div>
@@ -150,7 +143,6 @@ async function api(action,extra){
   return r.json();
 }
 function norm(u){u=u.trim();if(!/^https?:\/\//i.test(u))u='http://'+u;return u.replace(/\/+$/,'')}
-$('serverPreset').onchange=e=>{if(e.target.value&&e.target.value!=='custom')$('srv').value=e.target.value; if(e.target.value==='custom')$('srv').focus();};
 
 $('lf').onsubmit=async e=>{
   e.preventDefault();
@@ -358,6 +350,8 @@ $('gd').onclick=openGuide;$('gc').onclick=()=>{$('gm').hidden=true};
 v.ontimeupdate=()=>{if(curUrl&&Date.now()-lastSave>4000){lastSave=Date.now();LS.set('gee-pos:'+curUrl,v.currentTime)}};
 async function openItem(it){
   $('pm').hidden=false;$('eps').textContent='';
+  $('trailer').hidden=it.t==='l';
+  $('v').classList.remove('fit-screen');$('fit').textContent='Fit to screen';
   if(it.t==='l'){playLive(it);return}
   if(it.t==='m'){const u=`${S.srv}/movie/${S.u}/${S.p}/${it.id}`;play(`${u}.${it.ext}`,it.name,`${u}.m3u8`);return}
   $('pt').textContent=it.name;say($('pmsg'),'Loading episodes…');
@@ -380,7 +374,20 @@ async function openItem(it){
     });
   }catch(err){say($('pmsg'),'Could not load episodes: '+err.message,true)}
 }
-function closePlayer(){killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
+function watchTrailer(){
+  const title=$('pt').textContent.trim();
+  if(!title)return;
+  const url='https://www.youtube.com/results?search_query='+encodeURIComponent(title+' official trailer');
+  if(window.Android&&typeof Android.openExternal==='function')Android.openExternal(url);
+  else window.open(url,'_blank','noopener');
+}
+$('trailer').onclick=watchTrailer;
+$('fit').onclick=()=>{
+  const on=!v.classList.contains('fit-screen');
+  v.classList.toggle('fit-screen',on);
+  $('fit').textContent=on?'Exit fit screen':'Fit to screen';
+};
+function closePlayer(){killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
 $('pc').onclick=closePlayer;
 
 const fmt=t=>t?new Date(Number(t)*1000).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'Unlimited';
