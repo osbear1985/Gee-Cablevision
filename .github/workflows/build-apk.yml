@@ -82,7 +82,7 @@ jobs:
               }
           }
           configurations.all {
-              resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.7.0'
+              resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.8.0'
               resolutionStrategy.force 'androidx.core:core:1.15.0'
               resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
               resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
