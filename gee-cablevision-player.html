@@ -305,7 +305,7 @@ $('updateCats').onclick=()=>{
 };
 document.querySelectorAll('nav button[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
-const v=$('v');let curUrl=null,lastSave=0;
+const v=$('v');let curUrl=null,curCastUrl=null,lastSave=0;
 let eng=null,tries=[],gen=0,failMsg='',aw=0,lastLive=null,gio=null,glim=40;
 const loaded={};
 const loadScript=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>{delete loaded[src];no(new Error('load'))};document.head.appendChild(sc)}));
@@ -350,7 +350,7 @@ function noSound(){
 }
 v.onplaying=()=>{clearTimeout(aw);aw=setTimeout(noSound,5000)};
 function play(url,title,alt){
-  $('channelNav').classList.remove('visible');curUrl=url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
+  $('channelNav').classList.remove('visible');curUrl=url;curCastUrl=alt||url;lastLive=null;$('pt').textContent=title;say($('pmsg'),'');
   const t=LS.get('gee-pos:'+url,0);
   tries=[nat(url,t)];if(alt)tries.push(viaHls(alt,t,'Trying a compatible stream…'));
   failMsg='This movie could not be played in the built-in player. The stream may be blocked by the provider, or its video/audio codec may not be supported by Android WebView. MP4 with H.264 video and AAC audio is the most compatible format.';
@@ -358,7 +358,7 @@ function play(url,title,alt){
 }
 function playLive(it){
   $('channelNav').classList.add('visible');curUrl=null;lastLive=it;$('pt').textContent=it.name;say($('pmsg'),'');
-  const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;
+  const b=`${S.srv}/live/${S.u}/${S.p}/${it.id}`;curCastUrl=b+'.m3u8';
   tries=[viaHls(b+'.m3u8',0,'Connecting…'),viaTs(b+'.ts','Trying another stream type…')];
   failMsg='This channel could not be played in the built-in player. The provider may be returning a blocked stream, or this channel may use a format/codec the browser cannot decode. Try another channel; if all channels fail, the provider may not support browser/WebView playback.';
   next();liveInfo(it);
@@ -466,11 +466,14 @@ function openTrailer(title){
   else window.open(url,'_blank','noopener');
 }
 $('cast').onclick=()=>{
-  if(window.Android&&typeof Android.openCastSettings==='function'){
-    Android.openCastSettings();
-    say($('pmsg'),'Choose a compatible TV or screen-mirroring device in your phone settings. Some Roku and Fire TV models need screen mirroring enabled on the TV.');
+  if(!curCastUrl){say($('pmsg'),'Start a movie, series episode, or live channel before casting.',true);return}
+  if(window.Android&&typeof Android.prepareCast==='function'&&typeof Android.openCastDialog==='function'){
+    const mime=curCastUrl.includes('.m3u8')?'application/x-mpegURL':(curCastUrl.toLowerCase().includes('.mp4')?'video/mp4':'video/*');
+    Android.prepareCast(curCastUrl,$('pt').textContent,mime,!!lastLive);
+    Android.openCastDialog();
+    say($('pmsg'),'Choose your Google Cast TV. The TV will play the stream independently of your phone screen.');
   }else{
-    say($('pmsg'),'TV casting from a browser depends on your device. On Android, open Quick Settings and choose Cast or Smart View.');
+    say($('pmsg'),'Direct casting is available in the Android app, not this browser version.',true);
   }
 };
 $('fit').onclick=()=>{
@@ -482,7 +485,7 @@ $('fit').onclick=()=>{
 };
 function exitVideoFit(){if(!v.classList.contains('fit-screen'))return false;v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);return true}
 window.exitVideoFit=exitVideoFit;
-function closePlayer(){$('channelNav').classList.remove('visible');if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
+function closePlayer(){$('channelNav').classList.remove('visible');curCastUrl=null;if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
 $('pc').onclick=closePlayer;
 
 const fmt=t=>t?new Date(Number(t)*1000).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'Unlimited';
