@@ -81,6 +81,10 @@ jobs:
                   versionName '1.0'
               }
           }
+          configurations.all {
+              resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.7.0'
+              resolutionStrategy.force 'androidx.core:core:1.15.0'
+          }
           dependencies {
               implementation 'com.google.android.gms:play-services-cast-framework:23.0.0'
           }
