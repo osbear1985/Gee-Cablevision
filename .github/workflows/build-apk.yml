@@ -40,7 +40,7 @@ jobs:
 
       - name: Create Android WebView project
         run: |
-          mkdir -p app/src/main/assets app/src/main/java/com/geecablevision/player app/src/main/res/values
+          mkdir -p app/src/main/assets app/src/main/java/com/geecablevision/player
           cp gee-cablevision-player.html app/src/main/assets/index.html
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -65,7 +65,9 @@ jobs:
               id 'com.android.application' version '8.7.3' apply false
           }
           EOF
-          echo "android.useAndroidX=true" > gradle.properties
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          EOF
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -77,16 +79,9 @@ jobs:
                   applicationId 'com.geecablevision.player'
                   minSdk 24
                   targetSdk 28
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '1.1-stable'
               }
-          }
-          configurations.all {
-              resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.7.0'
-              resolutionStrategy.force 'androidx.core:core:1.15.0'
-          }
-          dependencies {
-              implementation 'com.google.android.gms:play-services-cast-framework:23.0.0'
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -97,10 +92,8 @@ jobs:
                   android:allowBackup="false"
                   android:label="Gee Cablevision"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:usesCleartextTraffic="true">
-                  <meta-data
-                      android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-                      android:value="com.geecablevision.player.CastOptionsProvider" />
+                  android:usesCleartextTraffic="true"
+                  android:hardwareAccelerated="true">
                   <activity
                       android:name=".MainActivity"
                       android:configChanges="orientation|screenSize|keyboardHidden"
@@ -125,55 +118,27 @@ jobs:
           import android.webkit.JavascriptInterface;
           import android.content.Intent;
           import android.net.Uri;
-          import android.view.Gravity;
           import android.view.View;
           import android.view.WindowManager;
-          import android.widget.FrameLayout;
-          import androidx.mediarouter.app.MediaRouteButton;
-          import com.google.android.gms.cast.CastMediaControlIntent;
-          import com.google.android.gms.cast.MediaInfo;
-          import com.google.android.gms.cast.MediaLoadRequestData;
-          import com.google.android.gms.cast.MediaMetadata;
-          import com.google.android.gms.cast.framework.CastButtonFactory;
-          import com.google.android.gms.cast.framework.CastContext;
-          import com.google.android.gms.cast.framework.CastSession;
-          import com.google.android.gms.cast.framework.SessionManagerListener;
-          import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 
           public class MainActivity extends Activity {
               private WebView webView;
-              private CastContext castContext;
-              private MediaRouteButton castButton;
-              private SessionManagerListener<CastSession> castListener;
-              private String pendingCastUrl;
-              private String pendingCastTitle;
-              private String pendingCastMime;
-              private boolean pendingCastLive;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-                                       WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
                   webView = new WebView(this);
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
-                  settings.setDatabaseEnabled(true);
                   settings.setMediaPlaybackRequiresUserGesture(false);
                   settings.setAllowFileAccess(true);
                   settings.setAllowContentAccess(true);
-                  settings.setAllowFileAccessFromFileURLs(true);
-                  settings.setAllowUniversalAccessFromFileURLs(true);
                   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
                   webView.setWebViewClient(new WebViewClient());
                   webView.setWebChromeClient(new WebChromeClient());
-
-                  // Initialize Cast only when the user requests casting. This avoids
-                  // making Google Play Services a requirement for app startup.
-                  castButton = new MediaRouteButton(this);
-                  castButton.setAlpha(0.02f);
-                  castButton.setContentDescription("Choose a Google Cast device");
 
                   webView.addJavascriptInterface(new Object() {
                       @JavascriptInterface
@@ -188,26 +153,7 @@ jobs:
                               }
                           } catch (Exception ignored) { }
                       }
-                      @JavascriptInterface
-                      public void prepareCast(String url, String title, String mime, boolean live) {
-                          pendingCastUrl = url;
-                          pendingCastTitle = title;
-                          pendingCastMime = mime;
-                          pendingCastLive = live;
-                          runOnUiThread(() -> {
-                              if (castContext != null &&
-                                  castContext.getSessionManager().getCurrentCastSession() != null) {
-                                  loadPendingCast();
-                              }
-                          });
-                      }
-                      @JavascriptInterface
-                      public void openCastDialog() {
-                          runOnUiThread(() -> {
-                              initializeCast();
-                              if (castButton != null) castButton.performClick();
-                          });
-                      }
+
                       @JavascriptInterface
                       public void setKeepScreenOn(boolean enabled) {
                           runOnUiThread(() -> {
@@ -215,71 +161,15 @@ jobs:
                               else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                           });
                       }
+
                       @JavascriptInterface
                       public void setImmersiveMode(boolean enabled) {
                           runOnUiThread(() -> MainActivity.this.setImmersiveMode(enabled));
                       }
                   }, "Android");
 
-                  FrameLayout root = new FrameLayout(this);
-                  root.addView(webView, new FrameLayout.LayoutParams(
-                          FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-                  if (castButton != null) {
-                      FrameLayout.LayoutParams castParams = new FrameLayout.LayoutParams(
-                              48, 48, Gravity.TOP | Gravity.RIGHT);
-                      root.addView(castButton, castParams);
-                  }
-                  setContentView(root);
+                  setContentView(webView);
                   webView.loadUrl("file:///android_asset/index.html");
-              }
-
-              private void initializeCast() {
-                  if (castContext != null || castButton == null) return;
-                  try {
-                      castContext = CastContext.getSharedInstance(this);
-                      CastButtonFactory.setUpMediaRouteButton(getApplicationContext(), castButton);
-                      castListener = new SessionManagerListener<CastSession>() {
-                          @Override public void onSessionStarting(CastSession session) { }
-                          @Override public void onSessionStarted(CastSession session, String id) { loadPendingCast(); }
-                          @Override public void onSessionStartFailed(CastSession session, int error) { }
-                          @Override public void onSessionEnding(CastSession session) { }
-                          @Override public void onSessionEnded(CastSession session, int error) { pendingCastUrl = null; }
-                          @Override public void onSessionResuming(CastSession session, String id) { }
-                          @Override public void onSessionResumed(CastSession session, boolean wasSuspended) { loadPendingCast(); }
-                          @Override public void onSessionResumeFailed(CastSession session, int error) { }
-                          @Override public void onSessionSuspended(CastSession session, int reason) { }
-                      };
-                      castContext.getSessionManager().addSessionManagerListener(castListener, CastSession.class);
-                  } catch (Exception error) {
-                      castContext = null;
-                  }
-              }
-
-              private void loadPendingCast() {
-                  if (castContext == null || pendingCastUrl == null || pendingCastUrl.isEmpty()) return;
-                  CastSession session = castContext.getSessionManager().getCurrentCastSession();
-                  if (session == null) return;
-                  RemoteMediaClient client = session.getRemoteMediaClient();
-                  if (client == null) return;
-                  try {
-                      MediaMetadata metadata = new MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE);
-                      metadata.putString(MediaMetadata.KEY_TITLE,
-                              pendingCastTitle == null ? "Gee Cablevision" : pendingCastTitle);
-                      MediaInfo media = new MediaInfo.Builder(pendingCastUrl)
-                              .setStreamType(pendingCastLive ? MediaInfo.STREAM_TYPE_LIVE : MediaInfo.STREAM_TYPE_BUFFERED)
-                              .setContentType(pendingCastMime == null ? "video/*" : pendingCastMime)
-                              .setMetadata(metadata)
-                              .build();
-                      MediaLoadRequestData request = new MediaLoadRequestData.Builder()
-                              .setMediaInfo(media)
-                              .setAutoplay(true)
-                              .build();
-                      client.load(request);
-                      pendingCastUrl = null;
-                      getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                      if (webView != null) webView.evaluateJavascript(
-                              "document.getElementById('v') && document.getElementById('v').pause()", null);
-                  } catch (Exception ignored) { }
               }
 
               private void setImmersiveMode(boolean enabled) {
@@ -308,38 +198,12 @@ jobs:
 
               @Override
               protected void onDestroy() {
-                  if (castContext != null && castListener != null) {
-                      castContext.getSessionManager().removeSessionManagerListener(castListener, CastSession.class);
-                  }
                   if (webView != null) {
+                      webView.stopLoading();
                       webView.destroy();
                       webView = null;
                   }
                   super.onDestroy();
-              }
-          }
-          EOF
-          cat > app/src/main/java/com/geecablevision/player/CastOptionsProvider.java <<'EOF'
-          package com.geecablevision.player;
-
-          import android.content.Context;
-          import com.google.android.gms.cast.CastMediaControlIntent;
-          import com.google.android.gms.cast.framework.CastOptions;
-          import com.google.android.gms.cast.framework.OptionsProvider;
-          import com.google.android.gms.cast.framework.SessionProvider;
-          import java.util.List;
-
-          public class CastOptionsProvider implements OptionsProvider {
-              @Override
-              public CastOptions getCastOptions(Context context) {
-                  return new CastOptions.Builder()
-                          .setReceiverApplicationId(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID)
-                          .build();
-              }
-
-              @Override
-              public List<SessionProvider> getAdditionalSessionProviders(Context context) {
-                  return null;
               }
           }
           EOF
@@ -350,6 +214,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Gee-Cablevision-APK
+          name: Gee-Cablevision-Stable-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
