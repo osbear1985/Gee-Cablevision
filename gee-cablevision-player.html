@@ -423,10 +423,11 @@ $('fit').onclick=()=>{
   v.classList.toggle('fit-screen',on);
   $('pm').classList.toggle('fit-active',on);
   $('fit').textContent=on?'Exit fit screen':'Fit to screen';
+  if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(on);
 };
-function exitVideoFit(){if(!v.classList.contains('fit-screen'))return false;v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';return true}
+function exitVideoFit(){if(!v.classList.contains('fit-screen'))return false;v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);return true}
 window.exitVideoFit=exitVideoFit;
-function closePlayer(){killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
+function closePlayer(){if(window.Android&&typeof Android.setImmersiveMode==='function')Android.setImmersiveMode(false);killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
 $('pc').onclick=closePlayer;
 
 const fmt=t=>t?new Date(Number(t)*1000).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'Unlimited';
