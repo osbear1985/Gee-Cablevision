@@ -36,6 +36,12 @@ nav{display:flex;gap:8px;flex-wrap:wrap;padding:0 clamp(14px,3vw,32px)}
 nav button[aria-pressed=true]{background:linear-gradient(#1469b5,#0d4378);border-color:var(--glow);color:var(--core);font-weight:700}
 .bar{display:flex;gap:10px;align-items:center;padding:14px clamp(14px,3vw,32px) 0;color:var(--muted)}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;padding:16px clamp(14px,3vw,32px)}
+body.tv-mode #grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
+body.tv-mode .tile span{font-size:1.05rem;padding:14px}
+body.tv-mode button{min-height:52px;font-size:1rem}
+body.tv-mode header input{min-width:220px}
+body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-shadow:0 0 0 5px rgba(42,168,255,.35)}
+#displayMode{white-space:nowrap}
 .tile{padding:0;display:block;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:none;position:relative}
 .tile:hover,.tile:focus-visible{border-color:var(--glow);box-shadow:0 0 18px rgba(42,168,255,.5)}
 .tile img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#06111f}
@@ -47,6 +53,10 @@ nav button[aria-pressed=true]{background:linear-gradient(#1469b5,#0d4378);border
 .panel{max-width:960px;margin:0 auto}
 .panel video{width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:12px;box-shadow:0 0 40px rgba(42,168,255,.25)}
 .panel video.fit-screen{position:fixed;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;aspect-ratio:auto;object-fit:contain;z-index:20;border:0;border-radius:0;background:#000}
+.modal.fit-active .top{position:fixed;top:10px;left:10px;right:10px;z-index:22;justify-content:flex-end;pointer-events:none}
+.modal.fit-active .top>*{pointer-events:auto}
+.modal.fit-active .top h2{display:none}
+.modal.fit-active #fit,.modal.fit-active #pc{background:rgba(8,24,42,.94);border:2px solid var(--glow);box-shadow:0 0 18px rgba(42,168,255,.7)}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .top h2{flex:1;margin:0;font-size:1.2rem;font-weight:500}
 #eps{margin-top:14px}
@@ -90,6 +100,7 @@ dt{color:var(--muted)}dd{margin:0}
 <h1>Gee Cablevision</h1>
 <span class="sp"></span>
 <input id="q" type="search" placeholder="Search titles" aria-label="Search titles">
+<button class="ghost" id="displayMode" type="button" aria-pressed="false">TV mode</button>
 <button class="ghost" id="acct" type="button">Account</button>
 <button class="ghost" id="out" type="button">Log out</button>
 </header>
@@ -134,6 +145,9 @@ const S={srv:'',u:'',p:'',tab:'m',cat:'',q:'',lim:60,m:[],s:[],l:[],list:[],cats
 const LS={get(k,d){try{const x=localStorage.getItem(k);return x==null?d:JSON.parse(x)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
 function say(el,t,e){el.textContent=t;el.className='msg'+(e?' err':'')}
+function setDisplayMode(tv){document.body.classList.toggle('tv-mode',tv);$('displayMode').textContent=tv?'Mobile mode':'TV mode';$('displayMode').setAttribute('aria-pressed',String(tv));LS.set('gee-display-tv',tv)}
+$('displayMode').onclick=()=>setDisplayMode(!document.body.classList.contains('tv-mode'));
+setDisplayMode(LS.get('gee-display-tv',false));
 async function api(action,extra){
   const p=new URLSearchParams({username:S.u,password:S.p});
   if(action)p.set('action',action);
@@ -351,7 +365,7 @@ v.ontimeupdate=()=>{if(curUrl&&Date.now()-lastSave>4000){lastSave=Date.now();LS.
 async function openItem(it){
   $('pm').hidden=false;$('eps').textContent='';
   $('trailer').hidden=it.t==='l';
-  $('v').classList.remove('fit-screen');$('fit').textContent='Fit to screen';
+  $('v').classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';
   if(it.t==='l'){playLive(it);return}
   if(it.t==='m'){const u=`${S.srv}/movie/${S.u}/${S.p}/${it.id}`;play(`${u}.${it.ext}`,it.name,`${u}.m3u8`);return}
   $('pt').textContent=it.name;say($('pmsg'),'Loading episodes…');
@@ -385,9 +399,12 @@ $('trailer').onclick=watchTrailer;
 $('fit').onclick=()=>{
   const on=!v.classList.contains('fit-screen');
   v.classList.toggle('fit-screen',on);
+  $('pm').classList.toggle('fit-active',on);
   $('fit').textContent=on?'Exit fit screen':'Fit to screen';
 };
-function closePlayer(){killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
+function exitVideoFit(){if(!v.classList.contains('fit-screen'))return false;v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';return true}
+window.exitVideoFit=exitVideoFit;
+function closePlayer(){killEng();tries=[];clearTimeout(aw);lastLive=null;v.onerror=null;v.pause();v.classList.remove('fit-screen');$('pm').classList.remove('fit-active');$('fit').textContent='Fit to screen';v.removeAttribute('src');v.load();curUrl=null;$('pm').hidden=true}
 $('pc').onclick=closePlayer;
 
 const fmt=t=>t?new Date(Number(t)*1000).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'Unlimited';
