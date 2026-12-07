@@ -40,7 +40,7 @@ jobs:
 
       - name: Create Android WebView project
         run: |
-          mkdir -p app/src/main/assets app/src/main/java/com/geecablevision/player app/src/main/res/values
+          mkdir -p app/src/main/assets app/src/main/java/com/geecablevision/player app/src/main/res/values app/src/main/res/mipmap-nodpi
           cp gee-cablevision-player.html app/src/main/assets/index.html
           python3 -m pip install --quiet pillow
           python3 - <<'PY'
