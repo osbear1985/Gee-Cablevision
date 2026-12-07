@@ -35,6 +35,7 @@ header input{flex:0 1 260px}
 nav{display:flex;gap:8px;flex-wrap:wrap;padding:0 clamp(14px,3vw,32px)}
 nav button[aria-pressed=true]{background:linear-gradient(#1469b5,#0d4378);border-color:var(--glow);color:var(--core);font-weight:700}
 .bar{display:flex;gap:10px;align-items:center;padding:14px clamp(14px,3vw,32px) 0;color:var(--muted)}
+#manageCats{padding:8px 12px;font-size:.82rem}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;padding:16px clamp(14px,3vw,32px)}
 body.tv-mode #grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
 body.tv-mode .tile span{font-size:1.05rem;padding:14px}
@@ -53,7 +54,16 @@ body.tv-mode :focus-visible{outline:4px solid #bfeaff;outline-offset:4px;box-sha
 .empty{padding:30px clamp(14px,3vw,32px);color:var(--muted)}
 .modal{position:fixed;inset:0;background:rgba(2,10,20,.92);overflow:auto;padding:clamp(12px,3vw,32px);z-index:5}
 .panel{max-width:960px;margin:0 auto}
+.player-stage{position:relative;width:100%;background:#000;border-radius:12px;overflow:hidden}
 .panel video{width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:12px;box-shadow:0 0 40px rgba(42,168,255,.25)}
+#channelNav{position:absolute;inset:0;display:none;align-items:center;justify-content:space-between;padding:0 10px;pointer-events:none;z-index:3}
+#channelNav.visible{display:flex}
+.channel-arrow{pointer-events:auto;width:42px;height:58px;padding:0;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(0,0,0,.12);color:rgba(255,255,255,.5);font-size:1.55rem;box-shadow:none;opacity:.2;transition:opacity .2s,background .2s}
+.channel-arrow:hover,.channel-arrow:focus-visible{opacity:.95;background:rgba(0,0,0,.72);color:#fff}
+#categoryList{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin:16px 0}
+.category-option{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text)}
+.category-option input{width:18px;height:18px;accent-color:var(--glow)}
+.category-actions{display:flex;flex-wrap:wrap;gap:8px}
 .panel video.fit-screen{position:fixed;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;aspect-ratio:auto;object-fit:contain;z-index:20;border:0;border-radius:0;background:#000}
 .modal.fit-active .top{position:fixed;right:14px;bottom:14px;top:auto;left:auto;z-index:22;justify-content:flex-end;pointer-events:none;margin:0;gap:7px}
 .modal.fit-active .top>*{pointer-events:auto}
@@ -118,7 +128,7 @@ dt{color:var(--muted)}dd{margin:0}
 <button class="ghost" id="gd" type="button">Guide</button>
 <button class="ghost" data-tab="f" aria-pressed="false">Favorites</button>
 </nav>
-<div class="bar"><label for="cat">Category</label><select id="cat" aria-label="Category"><option value="">All categories</option></select><span id="count"></span></div>
+<div class="bar"><label for="cat">Category</label><select id="cat" aria-label="Category"><option value="">All categories</option></select><button class="ghost" id="manageCats" type="button">Manage Categories</button><span id="count"></span></div>
 <div id="grid"></div>
 <button class="ghost more" id="more" hidden>Show more</button>
 </section>
@@ -130,10 +140,20 @@ dt{color:var(--muted)}dd{margin:0}
 </div>
 </div>
 
+<div class="modal" id="cm" hidden role="dialog" aria-modal="true" aria-label="Manage categories">
+<div class="panel card">
+<div class="top"><h2>Manage Categories</h2><button class="ghost" id="cc" type="button">Close</button></div>
+<p class="msg">Choose which categories should appear in this section.</p>
+<div class="category-actions"><button class="ghost" id="checkAllCats" type="button">Check All</button><button class="ghost" id="uncheckAllCats" type="button">Uncheck All</button></div>
+<div id="categoryList"></div>
+<div class="category-actions"><button id="updateCats" type="button">Update</button><button class="ghost" id="cancelCats" type="button">Cancel</button></div>
+</div>
+</div>
+
 <div class="modal" id="pm" hidden role="dialog" aria-modal="true" aria-label="Player">
 <div class="panel">
 <div class="top"><h2 id="pt"></h2><button class="ghost" id="cast" type="button" aria-label="Cast or mirror to a TV" title="Cast to TV">⌁ Cast</button><button class="ghost" id="fit" type="button">Fit to screen</button><button class="ghost" id="pc" type="button">Close</button></div>
-<video id="v" controls playsinline></video>
+<div class="player-stage"><video id="v" controls playsinline></video><div id="channelNav" aria-label="Live TV channel navigation"><button class="channel-arrow" id="prevChannel" type="button" aria-label="Previous channel" title="Previous channel">‹</button><button class="channel-arrow" id="nextChannel" type="button" aria-label="Next channel" title="Next channel">›</button></div></div>
 <p class="msg" id="pmsg" role="status"></p>
 <div id="eps"></div>
 </div>
@@ -148,7 +168,7 @@ dt{color:var(--muted)}dd{margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const S={srv:'',u:'',p:'',tab:'m',cat:'',q:'',lim:60,m:[],s:[],l:[],list:[],cats:{m:[],s:[],l:[]},favs:[]};
+const S={srv:'',u:'',p:'',tab:'m',cat:'',q:'',lim:60,m:[],s:[],l:[],list:[],cats:{m:[],s:[],l:[]},selectedCats:{m:null,s:null,l:null},favs:[]};
 const LS={get(k,d){try{const x=localStorage.getItem(k);return x==null?d:JSON.parse(x)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
 function say(el,t,e){el.textContent=t;el.className='msg'+(e?' err':'')}
