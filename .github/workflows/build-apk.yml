@@ -169,30 +169,11 @@ jobs:
                   webView.setWebViewClient(new WebViewClient());
                   webView.setWebChromeClient(new WebChromeClient());
 
-                  try {
-                      castContext = CastContext.getSharedInstance(this);
-                      castButton = new MediaRouteButton(this);
-                      CastButtonFactory.setUpMediaRouteButton(getApplicationContext(), castButton);
-                      castButton.setAlpha(0.02f);
-                      castButton.setContentDescription("Choose a Google Cast device");
-                      castListener = new SessionManagerListener<CastSession>() {
-                          @Override public void onSessionStarting(CastSession session) { }
-                          @Override public void onSessionStarted(CastSession session, String id) { loadPendingCast(); }
-                          @Override public void onSessionStartFailed(CastSession session, int error) { }
-                          @Override public void onSessionEnding(CastSession session) { }
-                          @Override public void onSessionEnded(CastSession session, int error) {
-                              pendingCastUrl = null;
-                          }
-                          @Override public void onSessionResuming(CastSession session, String id) { }
-                          @Override public void onSessionResumed(CastSession session, boolean wasSuspended) { loadPendingCast(); }
-                          @Override public void onSessionResumeFailed(CastSession session, int error) { }
-                          @Override public void onSessionSuspended(CastSession session, int reason) { }
-                      };
-                      castContext.getSessionManager().addSessionManagerListener(castListener, CastSession.class);
-                  } catch (Exception ignored) {
-                      castContext = null;
-                      castButton = null;
-                  }
+                  // Initialize Cast only when the user requests casting. This avoids
+                  // making Google Play Services a requirement for app startup.
+                  castButton = new MediaRouteButton(this);
+                  castButton.setAlpha(0.02f);
+                  castButton.setContentDescription("Choose a Google Cast device");
 
                   webView.addJavascriptInterface(new Object() {
                       @JavascriptInterface
@@ -223,6 +204,7 @@ jobs:
                       @JavascriptInterface
                       public void openCastDialog() {
                           runOnUiThread(() -> {
+                              initializeCast();
                               if (castButton != null) castButton.performClick();
                           });
                       }
@@ -249,6 +231,28 @@ jobs:
                   }
                   setContentView(root);
                   webView.loadUrl("file:///android_asset/index.html");
+              }
+
+              private void initializeCast() {
+                  if (castContext != null || castButton == null) return;
+                  try {
+                      castContext = CastContext.getSharedInstance(this);
+                      CastButtonFactory.setUpMediaRouteButton(getApplicationContext(), castButton);
+                      castListener = new SessionManagerListener<CastSession>() {
+                          @Override public void onSessionStarting(CastSession session) { }
+                          @Override public void onSessionStarted(CastSession session, String id) { loadPendingCast(); }
+                          @Override public void onSessionStartFailed(CastSession session, int error) { }
+                          @Override public void onSessionEnding(CastSession session) { }
+                          @Override public void onSessionEnded(CastSession session, int error) { pendingCastUrl = null; }
+                          @Override public void onSessionResuming(CastSession session, String id) { }
+                          @Override public void onSessionResumed(CastSession session, boolean wasSuspended) { loadPendingCast(); }
+                          @Override public void onSessionResumeFailed(CastSession session, int error) { }
+                          @Override public void onSessionSuspended(CastSession session, int reason) { }
+                      };
+                      castContext.getSessionManager().addSessionManagerListener(castListener, CastSession.class);
+                  } catch (Exception error) {
+                      castContext = null;
+                  }
               }
 
               private void loadPendingCast() {
