@@ -115,6 +115,26 @@ dt{color:var(--muted)}dd{margin:0}
 .grow .l{display:block;font-size:.85rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow .pg{height:3px;background:var(--line);border-radius:2px;margin-top:4px}
 .grow .pg i{display:block;height:100%;background:var(--glow);border-radius:2px}
+
+/* Home-first, television-only navigation and content landing page */
+body.tv-mode header{padding:18px 34px 18px 286px}
+body.tv-mode .home-hero{margin:22px 34px 12px 284px;min-height:310px;padding:42px 48px;display:flex;flex-direction:column;justify-content:center;background-size:cover;background-position:center;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.28)}
+body.tv-mode .home-hero[hidden]{display:none}
+.hero-eyebrow{color:var(--core);font-size:.85rem;letter-spacing:.18em;font-weight:700}
+.home-hero h2{font-size:clamp(2rem,4vw,3.4rem);max-width:620px;margin:12px 0;text-shadow:0 3px 18px #000}
+.home-hero p{font-size:1.15rem;color:#d2e7f8;max-width:540px;margin:0 0 20px}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap}
+body.tv-mode .home-grid{margin-left:250px;padding:12px 34px 38px;display:grid;grid-template-columns:repeat(4,minmax(160px,1fr));gap:16px}
+.home-heading{grid-column:1/-1;margin:18px 0 2px;font-size:1.45rem}
+body.tv-mode .home-section{min-height:142px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:20px;text-align:left;background:linear-gradient(145deg,#0d2a48,#071729);border:1px solid var(--line);box-shadow:none}
+.home-icon{font-size:1.8rem;color:var(--core)}
+.home-section strong{font-size:1.2rem}
+.home-section small,.featured-card small{color:var(--muted);font-size:.9rem}
+body.tv-mode .featured-card{grid-column:span 2;display:grid;grid-template-columns:150px 1fr;grid-template-rows:1fr auto;gap:6px 18px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);box-shadow:none;padding:12px}
+.featured-card img{grid-row:span 2;width:150px;height:205px;object-fit:cover;border-radius:8px;background:#06111f}
+.featured-card span{font-size:1.2rem;white-space:normal}
+body.tv-mode .home-section:hover,body.tv-mode .featured-card:hover{border-color:var(--glow);box-shadow:0 0 20px rgba(42,168,255,.28)}
+@media(max-width:950px){body.tv-mode .home-grid{grid-template-columns:repeat(2,minmax(140px,1fr))}body.tv-mode .home-hero{margin-left:18px}}
 </style>
 </head>
 <body>
@@ -140,18 +160,20 @@ dt{color:var(--muted)}dd{margin:0}
 <h1>Gee Cablevision</h1>
 <span class="sp"></span>
 <input id="q" type="search" placeholder="Search titles" aria-label="Search titles">
-<button class="ghost" id="displayMode" type="button" aria-pressed="false">TV mode</button>
+
 <button class="ghost" id="acct" type="button">Account</button>
 <button class="ghost" id="out" type="button">Log out</button>
 </header>
-<nav aria-label="Library">
-<button class="ghost" data-tab="m" aria-pressed="true">Movies</button>
-<button class="ghost" data-tab="s" aria-pressed="false">Series</button>
-<button class="ghost" data-tab="l" aria-pressed="false">Live TV</button>
-<button class="ghost" id="gd" type="button">Guide</button>
-<button class="ghost" data-tab="f" aria-pressed="false">Favorites</button>
+<nav aria-label="Main navigation">
+<button class="ghost" data-tab="h" aria-pressed="true">⌂&nbsp; Home</button>
+<button class="ghost" data-tab="l" aria-pressed="false">▣&nbsp; Live TV</button>
+<button class="ghost" data-tab="m" aria-pressed="false">▤&nbsp; Movies</button>
+<button class="ghost" data-tab="s" aria-pressed="false">▧&nbsp; Series</button>
+<button class="ghost" id="gd" type="button">▦&nbsp; TV Guide</button>
+<button class="ghost" data-tab="f" aria-pressed="false">★&nbsp; Favorites</button>
 </nav>
-<div class="bar"><label for="cat">Category</label><select id="cat" aria-label="Category"><option value="">All categories</option></select><button class="ghost" id="manageCats" type="button">Manage Categories</button><span id="count"></span></div>
+<div class="home-hero" id="homeHero" hidden></div>
+<div class="bar" id="bar"><label for="cat">Category</label><select id="cat" aria-label="Category"><option value="">All categories</option></select><button class="ghost" id="manageCats" type="button">Manage Categories</button><span id="count"></span></div>
 <div id="grid"></div>
 <button class="ghost more" id="more" hidden>Show more</button>
 </section>
@@ -191,13 +213,12 @@ dt{color:var(--muted)}dd{margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const S={srv:'',u:'',p:'',tab:'m',cat:'',q:'',lim:60,m:[],s:[],l:[],list:[],cats:{m:[],s:[],l:[]},selectedCats:{m:null,s:null,l:null},favs:[]};
+const S={srv:'',u:'',p:'',tab:'h',cat:'',q:'',lim:60,m:[],s:[],l:[],list:[],cats:{m:[],s:[],l:[]},selectedCats:{m:null,s:null,l:null},favs:[]};
 const LS={get(k,d){try{const x=localStorage.getItem(k);return x==null?d:JSON.parse(x)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
 function say(el,t,e){el.textContent=t;el.className='msg'+(e?' err':'')} window.geeCastStatus=(t,e)=>say($('pmsg'),t,!!e)
-function setDisplayMode(tv){document.body.classList.toggle('tv-mode',tv);$('displayMode').textContent=tv?'Mobile mode':'TV mode';$('displayMode').setAttribute('aria-pressed',String(tv));LS.set('gee-display-tv',tv)}
-$('displayMode').onclick=()=>setDisplayMode(!document.body.classList.contains('tv-mode'));
-setDisplayMode(LS.get('gee-display-tv',false));
+// TV-only edition: always use the remote-friendly television interface.
+document.body.classList.add('tv-mode');
 async function api(action,extra){
   const p=new URLSearchParams({username:S.u,password:S.p});
   if(action)p.set('action',action);
@@ -241,27 +262,20 @@ async function start(){
     S.l=arr(ls).map(x=>({t:'l',id:x.stream_id,name:x.name||'',img:x.stream_icon,cat:String(x.category_id)}));
     S.favs=LS.get('gee-favs:'+S.srv+S.u,[]);
     $('login').hidden=true;$('app').hidden=false;
-    const tvMode=LS.get('gee-display-tv',false);
-    setTab(tvMode?'l':'m');
-    if(tvMode){
-      const savedId=LS.get('gee-last-live:'+S.srv+S.u,null);
-      if(savedId!=null){
-        const previous=S.l.find(ch=>String(ch.id)===String(savedId));
-        if(previous){openItem(previous);return}
-      }
-    }
+    setTab('h');
   }catch(err){say($('lmsg'),'Logged in, but the library failed to load: '+err.message,true)}
 }
 
 function fillCats(){
   const sel=$('cat');sel.textContent='';
   const o=document.createElement('option');o.value='';o.textContent='All categories';sel.appendChild(o);
-  const list=S.tab==='f'?[]:S.cats[S.tab];
+  const list=(S.tab==='f'||S.tab==='h')?[]:S.cats[S.tab];
   list.forEach(c=>{const x=document.createElement('option');x.value=String(c.category_id);x.textContent=c.category_name;sel.appendChild(x)});
-  sel.disabled=S.tab==='f';sel.value=S.cat;$('manageCats').disabled=S.tab==='f';
+  sel.disabled=S.tab==='f'||S.tab==='h';sel.value=S.cat;$('manageCats').disabled=S.tab==='f'||S.tab==='h';
 }
 function setTab(t){
   S.tab=t;S.cat='';S.lim=60;
+  $('homeHero').hidden=t!=='h';$('bar').hidden=t==='h';
   document.querySelectorAll('nav button[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
   fillCats();render();
 }
@@ -271,6 +285,7 @@ function toggleFav(it){
   LS.set('gee-favs:'+S.srv+S.u,S.favs);render();
 }
 function render(){
+  if(S.tab==='h'){renderHome();return}
   let list=S.tab==='f'?[...S.m,...S.s,...S.l].filter(isFav):S[S.tab];
   if(S.cat)list=list.filter(i=>i.cat===S.cat);
   const selected=S.selectedCats[S.tab];if(S.tab!=='f'&&Array.isArray(selected))list=list.filter(i=>selected.includes(String(i.cat)));
