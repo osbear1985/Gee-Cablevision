@@ -236,6 +236,7 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.view.View;
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
           import android.widget.Toast;
@@ -270,6 +271,7 @@ jobs:
                           ViewGroup.LayoutParams.MATCH_PARENT));
                   setContentView(playerView);
                   setTitle(title == null ? "Gee Cablevision" : title);
+                  hideSystemUi();
 
                   DefaultHttpDataSource.Factory httpFactory =
                           new DefaultHttpDataSource.Factory()
@@ -285,13 +287,29 @@ jobs:
                       @Override
                       public void onPlayerError(PlaybackException error) {
                           Toast.makeText(ExoPlayerActivity.this,
-                                  "ExoPlayer could not play this stream. VLC remains available in Gee Cablevision.",
+                                  "ExoPlayer could not play this stream.",
                                   Toast.LENGTH_LONG).show();
                       }
                   });
                   player.setMediaItem(MediaItem.fromUri(url));
                   player.prepare();
                   player.play();
+              }
+
+              private void hideSystemUi() {
+                  getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                  | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemUi();
               }
 
               @Override
