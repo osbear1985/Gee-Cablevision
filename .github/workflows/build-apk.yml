@@ -326,6 +326,8 @@ jobs:
 
       - name: Create glowing G launcher icon
         run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
           mkdir -p app/src/main/res/drawable
           convert -background none app/src/main/assets/gee_glowing_g.svg -resize 512x512 app/src/main/res/drawable/ic_launcher.png
       - name: Build debug APK
