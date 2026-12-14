@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#071b72"/><stop offset="1" stop-color="#01020b"/></radialGradient>
+ <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00faff"/><stop offset=".28" stop-color="#075dff"/><stop offset=".68" stop-color="#0018bd"/><stop offset="1" stop-color="#00eaff"/></linearGradient>
+ <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" rx="92" fill="url(#bg)"/>
+<g fill="none" stroke="#006bff" stroke-width="5" opacity=".8" filter="url(#glow)">
+ <ellipse cx="256" cy="256" rx="224" ry="184" transform="rotate(-18 256 256)"/>
+ <path d="M30 330C100 80 410 42 485 198M28 360C110 490 400 480 490 286"/>
+</g>
+<path d="M415 185C385 104 318 66 236 73 132 82 62 159 62 258c0 106 78 184 185 184 101 0 176-69 176-164v-22H270v67h85c-13 36-49 57-98 57-68 0-112-49-112-122 0-69 46-119 111-119 43 0 75 17 95 51z" fill="url(#g)" stroke="#4dfcff" stroke-width="7" stroke-linejoin="round" filter="url(#glow)"/>
+<path d="M415 185C385 104 318 66 236 73 132 82 62 159 62 258c0 106 78 184 185 184 101 0 176-69 176-164v-22H270v67h85c-13 36-49 57-98 57-68 0-112-49-112-122 0-69 46-119 111-119 43 0 75 17 95 51" fill="none" stroke="#d5ffff" stroke-width="3" opacity=".9"/>
+<g fill="#eaffff" filter="url(#glow)"><circle cx="92" cy="125" r="5"/><circle cx="430" cy="394" r="5"/></g>
+</svg>
