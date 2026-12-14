@@ -94,7 +94,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
                   android:allowBackup="false"
-                  android:label="Gee Cablevision"
+                  android:label="Gee-Cablevision"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true">
@@ -308,9 +308,12 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Gee-Cablevision.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Gee-Cablevision-ExoPlayer-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Gee-Cablevision-APK
+          path: app/build/outputs/apk/debug/Gee-Cablevision.apk
           if-no-files-found: error
