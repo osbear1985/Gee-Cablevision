@@ -94,6 +94,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
                   android:allowBackup="false"
+                  android:icon="@drawable/ic_launcher"
                   android:label="Gee-Cablevision"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="true"
@@ -323,6 +324,10 @@ jobs:
           }
           EOF
 
+      - name: Create glowing G launcher icon
+        run: |
+          mkdir -p app/src/main/res/drawable
+          convert -background none app/src/main/assets/gee_glowing_g.svg -resize 512x512 app/src/main/res/drawable/ic_launcher.png
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
