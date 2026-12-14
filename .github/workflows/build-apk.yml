@@ -1,4 +1,4 @@
-name: Build Gee Cablevision APK
+name: Build Gee Cablevision ExoPlayer APK
 
 on:
   workflow_dispatch:
@@ -38,10 +38,9 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Create Android WebView project
+      - name: Create Android app with native ExoPlayer
         run: |
-          mkdir -p app/src/main/assets app/src/main/java/com/geecablevision/player
-          cp gee-cablevision-player.html app/src/main/assets/index.html
+          mkdir -p app/src/main/java/com/geecablevision/player
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -67,6 +66,7 @@ jobs:
           EOF
           cat > gradle.properties <<'EOF'
           android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
           EOF
           cat > app/build.gradle <<'EOF'
           plugins {
@@ -79,9 +79,13 @@ jobs:
                   applicationId 'com.geecablevision.player'
                   minSdk 24
                   targetSdk 28
-                  versionCode 2
-                  versionName '1.1-stable'
+                  versionCode 3
+                  versionName '1.2-exoplayer'
               }
+          }
+          dependencies {
+              implementation 'androidx.media3:media3-exoplayer:1.5.1'
+              implementation 'androidx.media3:media3-ui:1.5.1'
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -94,6 +98,11 @@ jobs:
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true">
+                  <activity
+                      android:name=".ExoPlayerActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:exported="false"
+                      android:theme="@android:style/Theme.Material.NoActionBar" />
                   <activity
                       android:name=".MainActivity"
                       android:configChanges="orientation|screenSize|keyboardHidden"
@@ -111,36 +120,54 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.webkit.JavascriptInterface;
           import android.content.Intent;
           import android.net.Uri;
           import android.view.View;
           import android.view.WindowManager;
 
           public class MainActivity extends Activity {
+              private static final String PLAYER_URL =
+                      "https://gee-cablevision-friends.geecablevision.workers.dev";
               private WebView webView;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
                   webView = new WebView(this);
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
                   settings.setMediaPlaybackRequiresUserGesture(false);
-                  settings.setAllowFileAccess(true);
+                  settings.setAllowFileAccess(false);
                   settings.setAllowContentAccess(true);
-                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
                   webView.setWebViewClient(new WebViewClient());
                   webView.setWebChromeClient(new WebChromeClient());
 
                   webView.addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void playExoPlayer(String url, String title) {
+                          try {
+                              Uri uri = Uri.parse(url);
+                              String scheme = uri.getScheme();
+                              if (uri.isAbsolute() && ("http".equalsIgnoreCase(scheme)
+                                      || "https".equalsIgnoreCase(scheme))) {
+                                  runOnUiThread(() -> {
+                                      Intent intent = new Intent(MainActivity.this, ExoPlayerActivity.class);
+                                      intent.putExtra("stream_url", url);
+                                      intent.putExtra("stream_title", title);
+                                      startActivity(intent);
+                                  });
+                              }
+                          } catch (Exception ignored) { }
+                      }
+
                       @JavascriptInterface
                       public void openExternal(String url) {
                           try {
@@ -166,10 +193,10 @@ jobs:
                       public void setImmersiveMode(boolean enabled) {
                           runOnUiThread(() -> MainActivity.this.setImmersiveMode(enabled));
                       }
-                  }, "Android");
+                  }, "GeeNative");
 
                   setContentView(webView);
-                  webView.loadUrl("file:///android_asset/index.html");
+                  webView.loadUrl(PLAYER_URL);
               }
 
               private void setImmersiveMode(boolean enabled) {
@@ -189,11 +216,8 @@ jobs:
 
               @Override
               public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
+                  if (webView != null && webView.canGoBack()) webView.goBack();
+                  else super.onBackPressed();
               }
 
               @Override
@@ -207,6 +231,79 @@ jobs:
               }
           }
           EOF
+          cat > app/src/main/java/com/geecablevision/player/ExoPlayerActivity.java <<'EOF'
+          package com.geecablevision.player;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
+          import android.widget.Toast;
+
+          import androidx.media3.common.MediaItem;
+          import androidx.media3.common.PlaybackException;
+          import androidx.media3.common.Player;
+          import androidx.media3.datasource.DefaultHttpDataSource;
+          import androidx.media3.exoplayer.ExoPlayer;
+          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+          import androidx.media3.ui.PlayerView;
+
+          public class ExoPlayerActivity extends Activity {
+              private ExoPlayer player;
+              private PlayerView playerView;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  String url = getIntent().getStringExtra("stream_url");
+                  String title = getIntent().getStringExtra("stream_title");
+                  if (url == null || url.isEmpty()) {
+                      finish();
+                      return;
+                  }
+
+                  playerView = new PlayerView(this);
+                  playerView.setUseController(true);
+                  playerView.setControllerAutoShow(true);
+                  playerView.setLayoutParams(new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT));
+                  setContentView(playerView);
+                  setTitle(title == null ? "Gee Cablevision" : title);
+
+                  DefaultHttpDataSource.Factory httpFactory =
+                          new DefaultHttpDataSource.Factory()
+                                  .setUserAgent("GeeCablevision/1.2")
+                                  .setAllowCrossProtocolRedirects(true)
+                                  .setConnectTimeoutMs(15000)
+                                  .setReadTimeoutMs(30000);
+                  player = new ExoPlayer.Builder(this)
+                          .setMediaSourceFactory(new DefaultMediaSourceFactory(httpFactory))
+                          .build();
+                  playerView.setPlayer(player);
+                  player.addListener(new Player.Listener() {
+                      @Override
+                      public void onPlayerError(PlaybackException error) {
+                          Toast.makeText(ExoPlayerActivity.this,
+                                  "ExoPlayer could not play this stream. VLC remains available in Gee Cablevision.",
+                                  Toast.LENGTH_LONG).show();
+                      }
+                  });
+                  player.setMediaItem(MediaItem.fromUri(url));
+                  player.prepare();
+                  player.play();
+              }
+
+              @Override
+              protected void onStop() {
+                  super.onStop();
+                  if (player != null) {
+                      player.release();
+                      player = null;
+                  }
+              }
+          }
+          EOF
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
@@ -214,6 +311,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Gee-Cablevision-Stable-APK
+          name: Gee-Cablevision-ExoPlayer-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
