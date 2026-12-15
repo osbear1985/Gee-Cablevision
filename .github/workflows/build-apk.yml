@@ -86,6 +86,8 @@ jobs:
           dependencies {
               implementation 'androidx.media3:media3-exoplayer:1.5.1'
               implementation 'androidx.media3:media3-ui:1.5.1'
+              implementation 'com.google.android.gms:play-services-cast-framework:22.0.0'
+              implementation 'androidx.mediarouter:mediarouter:1.7.0'
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -153,7 +155,7 @@ jobs:
 
                   webView.addJavascriptInterface(new Object() {
                       @JavascriptInterface
-                      public void playExoPlayer(String url, String title) {
+                      public void playExoPlayer(String url, String title, String liveChannelsJson) {
                           try {
                               Uri uri = Uri.parse(url);
                               String scheme = uri.getScheme();
@@ -163,6 +165,7 @@ jobs:
                                       Intent intent = new Intent(MainActivity.this, ExoPlayerActivity.class);
                                       intent.putExtra("stream_url", url);
                                       intent.putExtra("stream_title", title);
+                                      intent.putExtra("live_channels_json", liveChannelsJson);
                                       startActivity(intent);
                                   });
                               }
@@ -241,6 +244,12 @@ jobs:
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
           import android.widget.Toast;
+          import android.widget.ImageButton;
+          import android.graphics.Color;
+          import android.graphics.drawable.ColorDrawable;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.ViewConfiguration;
 
           import androidx.media3.common.MediaItem;
           import androidx.media3.common.PlaybackException;
@@ -253,24 +262,53 @@ jobs:
           public class ExoPlayerActivity extends Activity {
               private ExoPlayer player;
               private PlayerView playerView;
+              private String liveChannelsJson;
+              private float downX, downY;
+              private boolean isLive;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   String url = getIntent().getStringExtra("stream_url");
                   String title = getIntent().getStringExtra("stream_title");
+                  liveChannelsJson = getIntent().getStringExtra("live_channels_json");
+                  isLive = liveChannelsJson != null && !liveChannelsJson.isEmpty();
                   if (url == null || url.isEmpty()) {
                       finish();
                       return;
                   }
 
                   playerView = new PlayerView(this);
-                  playerView.setUseController(true);
-                  playerView.setControllerAutoShow(true);
+                  playerView.setUseController(false);
+                  playerView.setControllerAutoShow(false);
+                  playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                  playerView.setBackgroundColor(android.graphics.Color.BLACK);
                   playerView.setLayoutParams(new FrameLayout.LayoutParams(
                           ViewGroup.LayoutParams.MATCH_PARENT,
                           ViewGroup.LayoutParams.MATCH_PARENT));
-                  setContentView(playerView);
+                  FrameLayout root = new FrameLayout(this);
+                  root.setBackgroundColor(android.graphics.Color.BLACK);
+                  root.addView(playerView);
+                  ImageButton back = new ImageButton(this);
+                  back.setImageResource(android.R.drawable.ic_media_previous);
+                  back.setColorFilter(android.graphics.Color.WHITE);
+                  back.setBackgroundColor(0x33000000);
+                  back.setAlpha(0.28f);
+                  FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(52, 52, android.view.Gravity.TOP | android.view.Gravity.START);
+                  backLp.setMargins(12, 12, 0, 0);
+                  root.addView(back, backLp);
+                  back.setOnClickListener(v -> finish());
+                  setContentView(root);
+                  root.setOnTouchListener((v, event) -> {
+                      if (!isLive) return false;
+                      if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) { downX = event.getX(); downY = event.getY(); return true; }
+                      if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                          float dx = event.getX() - downX, dy = event.getY() - downY;
+                          if (Math.abs(dx) > android.view.ViewConfiguration.get(this).getScaledTouchSlop() * 4 && Math.abs(dx) > Math.abs(dy) * 1.3f) switchLiveChannel(dx < 0 ? 1 : -1);
+                          return true;
+                      }
+                      return true;
+                  });
                   setTitle(title == null ? "Gee Cablevision" : title);
                   hideSystemUi();
 
@@ -295,6 +333,22 @@ jobs:
                   player.setMediaItem(MediaItem.fromUri(url));
                   player.prepare();
                   player.play();
+              }
+
+              private void switchLiveChannel(int direction) {
+                  try {
+                      org.json.JSONArray channels = new org.json.JSONArray(liveChannelsJson);
+                      if (channels.length() == 0) return;
+                      int index = getIntent().getIntExtra("live_channel_index", 0);
+                      index = (index + direction + channels.length()) % channels.length();
+                      org.json.JSONObject item = channels.getJSONObject(index);
+                      String nextUrl = item.optString("url", "");
+                      if (nextUrl.isEmpty()) return;
+                      getIntent().putExtra("live_channel_index", index);
+                      player.setMediaItem(MediaItem.fromUri(nextUrl));
+                      player.prepare(); player.play();
+                      Toast.makeText(this, item.optString("title", "Live TV"), Toast.LENGTH_SHORT).show();
+                  } catch (Exception ignored) { }
               }
 
               private void hideSystemUi() {
