@@ -109,7 +109,7 @@ jobs:
                       android:name=".ExoPlayerActivity"
                       android:configChanges="orientation|screenSize|keyboardHidden"
                       android:exported="false"
-                      android:theme="@android:style/Theme.Material.NoActionBar" />
+                      android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
                   <activity
                       android:name=".MainActivity"
                       android:configChanges="orientation|screenSize|keyboardHidden"
