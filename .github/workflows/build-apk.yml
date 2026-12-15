@@ -259,6 +259,7 @@ jobs:
           cat > app/src/main/java/com/geecablevision/player/ExoPlayerActivity.java <<'EOF'
           package com.geecablevision.player;
 
+          import androidx.appcompat.app.AppCompatActivity;
           import android.app.Activity;
           import android.os.Bundle;
           import android.view.View;
