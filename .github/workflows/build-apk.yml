@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -584,9 +584,18 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Gee-Cablevision.apk
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Gee-Cablevision-APK
           path: app/build/outputs/apk/debug/Gee-Cablevision.apk
           if-no-files-found: error
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-build-${{ github.run_number }}
+          name: Gee Cablevision APK build ${{ github.run_number }}
+          body: "Install the attached Gee-Cablevision.apk on your Android device or Android TV."
+          prerelease: true
+          files: app/build/outputs/apk/debug/Gee-Cablevision.apk
