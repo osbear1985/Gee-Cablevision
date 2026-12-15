@@ -79,8 +79,8 @@ jobs:
                   applicationId 'com.geecablevision.player'
                   minSdk 24
                   targetSdk 28
-                  versionCode 3
-                  versionName '1.2-exoplayer'
+                  versionCode 4
+                  versionName '1.3-exoplayer'
               }
           }
           dependencies {
@@ -276,6 +276,8 @@ jobs:
           import com.google.android.gms.cast.MediaMetadata;
           import com.google.android.gms.cast.MediaLoadRequestData;
           import com.google.android.gms.cast.framework.CastContext;
+          import com.google.android.gms.common.ConnectionResult;
+          import com.google.android.gms.common.GoogleApiAvailability;
           import com.google.android.gms.cast.framework.CastSession;
           import com.google.android.gms.cast.framework.SessionManager;
           import com.google.android.gms.cast.framework.SessionManagerListener;
@@ -377,6 +379,16 @@ jobs:
                   castLauncher.setOnClickListener(v -> {
                       try {
                           if (castButton == null) {
+                              int playServicesStatus = GoogleApiAvailability.getInstance()
+                                      .isGooglePlayServicesAvailable(ExoPlayerActivity.this);
+                              if (playServicesStatus != ConnectionResult.SUCCESS) {
+                                  String reason = GoogleApiAvailability.getInstance()
+                                          .getErrorString(playServicesStatus);
+                                  Toast.makeText(ExoPlayerActivity.this,
+                                          "Google Cast needs updated Google Play services: " + reason,
+                                          Toast.LENGTH_LONG).show();
+                                  return;
+                              }
                               castContext = CastContext.getSharedInstance(getApplicationContext());
                               sessionManager = castContext.getSessionManager();
                               castButton = new MediaRouteButton(ExoPlayerActivity.this);
@@ -393,7 +405,13 @@ jobs:
                               return;
                           }
                       } catch (Throwable castError) {
-                          Toast.makeText(ExoPlayerActivity.this, "Casting is unavailable on this device.", Toast.LENGTH_SHORT).show();
+                          String detail = castError.getClass().getSimpleName();
+                          if (castError.getMessage() != null && !castError.getMessage().isEmpty()) {
+                              detail += ": " + castError.getMessage();
+                          }
+                          android.util.Log.e("GeeCablevisionCast", "Cast initialization failed", castError);
+                          Toast.makeText(ExoPlayerActivity.this,
+                                  "Cast setup failed: " + detail, Toast.LENGTH_LONG).show();
                       }
                   });
                   aspectButton.setOnClickListener(v -> cycleAspectRatio());
@@ -424,6 +442,14 @@ jobs:
                           .build();
                   playerView.setPlayer(player);
                   player.addListener(new Player.Listener() {
+                      @Override
+                      public void onIsPlayingChanged(boolean isPlaying) {
+                          if (isPlaying) {
+                              getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                          } else {
+                              getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                          }
+                      }
                       @Override
                       public void onPlayerError(PlaybackException error) {
                           Toast.makeText(ExoPlayerActivity.this,
@@ -533,6 +559,7 @@ jobs:
               @Override
               protected void onStop() {
                   if (sessionManager != null) sessionManager.removeSessionManagerListener(castListener, CastSession.class);
+                  getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   super.onStop();
                   if (player != null) {
                       player.release();
