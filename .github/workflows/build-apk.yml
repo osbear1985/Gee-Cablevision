@@ -366,7 +366,7 @@ jobs:
                   aspectButton.setBackground(new ColorDrawable(0x22000000));
                   aspectButton.setAlpha(0.20f);
                   FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(44, 44, Gravity.BOTTOM | Gravity.END);
-                  aspectLp.setMargins(0, 0, 26, 26);
+                  aspectLp.setMargins(0, 0, 40, 40);
                   controls.addView(aspectButton, aspectLp);
                   ImageButton castLauncher = new ImageButton(this);
                   castLauncher.setImageResource(android.R.drawable.ic_menu_share);
@@ -374,7 +374,7 @@ jobs:
                   castLauncher.setBackground(new ColorDrawable(0x18000000));
                   castLauncher.setAlpha(0.18f);
                   FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(40, 40, Gravity.TOP | Gravity.END);
-                  castLp.setMargins(0, 26, 26, 0);
+                  castLp.setMargins(0, 40, 40, 0);
                   controls.addView(castLauncher, castLp);
                   castLauncher.setOnClickListener(v -> {
                       try {
@@ -394,7 +394,7 @@ jobs:
                               castButton = new MediaRouteButton(ExoPlayerActivity.this);
                               castButton.setAlpha(0.28f);
                               FrameLayout.LayoutParams routeLp = new FrameLayout.LayoutParams(44, 44, Gravity.TOP | Gravity.END);
-                              routeLp.setMargins(0, 26, 26, 0);
+                              routeLp.setMargins(0, 40, 40, 0);
                               controls.removeView(castLauncher);
                               controls.addView(castButton, routeLp);
                               com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(ExoPlayerActivity.this, castButton);
