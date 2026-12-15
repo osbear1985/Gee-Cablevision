@@ -88,6 +88,7 @@ jobs:
               implementation 'androidx.media3:media3-ui:1.5.1'
               implementation 'com.google.android.gms:play-services-cast-framework:22.0.0'
               implementation 'androidx.mediarouter:mediarouter:1.7.0'
+              implementation 'androidx.appcompat:appcompat:1.7.0'
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -125,6 +126,7 @@ jobs:
           package com.geecablevision.player;
 
           import android.app.Activity;
+          import androidx.appcompat.app.AppCompatActivity;
           import android.os.Bundle;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebChromeClient;
@@ -291,7 +293,7 @@ jobs:
           import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
           import androidx.media3.ui.PlayerView;
 
-          public class ExoPlayerActivity extends Activity {
+          public class ExoPlayerActivity extends AppCompatActivity {
               private ExoPlayer player;
               private PlayerView playerView;
               private String liveChannelsJson;
@@ -365,16 +367,16 @@ jobs:
                   aspectButton.setColorFilter(Color.WHITE);
                   aspectButton.setBackground(new ColorDrawable(0x22000000));
                   aspectButton.setAlpha(0.20f);
-                  FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(44, 44, Gravity.BOTTOM | Gravity.END);
-                  aspectLp.setMargins(0, 0, 40, 40);
+                  FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(60, 60, Gravity.BOTTOM | Gravity.END);
+                  aspectLp.setMargins(0, 0, 56, 56);
                   controls.addView(aspectButton, aspectLp);
                   ImageButton castLauncher = new ImageButton(this);
                   castLauncher.setImageResource(android.R.drawable.ic_menu_share);
                   castLauncher.setColorFilter(Color.WHITE);
                   castLauncher.setBackground(new ColorDrawable(0x18000000));
                   castLauncher.setAlpha(0.18f);
-                  FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(40, 40, Gravity.TOP | Gravity.END);
-                  castLp.setMargins(0, 40, 40, 0);
+                  FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(60, 60, Gravity.TOP | Gravity.END);
+                  castLp.setMargins(0, 56, 56, 0);
                   controls.addView(castLauncher, castLp);
                   castLauncher.setOnClickListener(v -> {
                       try {
@@ -393,8 +395,8 @@ jobs:
                               sessionManager = castContext.getSessionManager();
                               castButton = new MediaRouteButton(ExoPlayerActivity.this);
                               castButton.setAlpha(0.28f);
-                              FrameLayout.LayoutParams routeLp = new FrameLayout.LayoutParams(44, 44, Gravity.TOP | Gravity.END);
-                              routeLp.setMargins(0, 40, 40, 0);
+                              FrameLayout.LayoutParams routeLp = new FrameLayout.LayoutParams(60, 60, Gravity.TOP | Gravity.END);
+                              routeLp.setMargins(0, 56, 56, 0);
                               controls.removeView(castLauncher);
                               controls.addView(castButton, routeLp);
                               com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(ExoPlayerActivity.this, castButton);
