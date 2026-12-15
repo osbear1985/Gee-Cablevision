@@ -155,7 +155,7 @@ jobs:
 
                   webView.addJavascriptInterface(new Object() {
                       @JavascriptInterface
-                      public void playExoPlayer(String url, String title, String liveChannelsJson) {
+                      public void playExoPlayer(String url, String title, String liveChannelsJson, int liveChannelIndex) {
                           try {
                               Uri uri = Uri.parse(url);
                               String scheme = uri.getScheme();
@@ -166,6 +166,7 @@ jobs:
                                       intent.putExtra("stream_url", url);
                                       intent.putExtra("stream_title", title);
                                       intent.putExtra("live_channels_json", liveChannelsJson);
+                                      intent.putExtra("live_channel_index", liveChannelIndex);
                                       startActivity(intent);
                                   });
                               }
