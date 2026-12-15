@@ -282,7 +282,7 @@ jobs:
                   playerView = new PlayerView(this);
                   playerView.setUseController(false);
                   playerView.setControllerAutoShow(false);
-                  playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                  playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
                   playerView.setBackgroundColor(android.graphics.Color.BLACK);
                   playerView.setLayoutParams(new FrameLayout.LayoutParams(
                           ViewGroup.LayoutParams.MATCH_PARENT,
