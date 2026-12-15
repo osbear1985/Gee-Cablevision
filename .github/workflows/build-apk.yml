@@ -366,16 +366,32 @@ jobs:
                   FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(52, 52, Gravity.BOTTOM | Gravity.END);
                   aspectLp.setMargins(0, 0, 14, 14);
                   controls.addView(aspectButton, aspectLp);
-                  castButton = new MediaRouteButton(this);
-                  castButton.setAlpha(0.38f);
-                  FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(48, 48, Gravity.TOP | Gravity.END);
-                  castLp.setMargins(0, 12, 14, 0);
-                  controls.addView(castButton, castLp);
-                  try {
-                      castContext = CastContext.getSharedInstance(this);
-                      sessionManager = castContext.getSessionManager();
-                      com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(this, castButton);
-                  } catch (Exception castError) { castButton.setVisibility(View.GONE); }
+                  ImageButton castLauncher = new ImageButton(this);
+                  castLauncher.setImageResource(android.R.drawable.ic_menu_share);
+                  castLauncher.setColorFilter(Color.WHITE);
+                  castLauncher.setBackground(new ColorDrawable(0x22000000));
+                  castLauncher.setAlpha(0.28f);
+                  FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(40, 40, Gravity.TOP | Gravity.END);
+                  castLp.setMargins(0, 14, 14, 0);
+                  controls.addView(castLauncher, castLp);
+                  castLauncher.setOnClickListener(v -> {
+                      try {
+                          if (castButton == null) {
+                              castContext = CastContext.getSharedInstance(getApplicationContext());
+                              sessionManager = castContext.getSessionManager();
+                              castButton = new MediaRouteButton(ExoPlayerActivity.this);
+                              castButton.setAlpha(0.38f);
+                              FrameLayout.LayoutParams routeLp = new FrameLayout.LayoutParams(48, 48, Gravity.TOP | Gravity.END);
+                              routeLp.setMargins(0, 10, 10, 0);
+                              controls.addView(castButton, routeLp);
+                              com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(ExoPlayerActivity.this, castButton);
+                              sessionManager.addSessionManagerListener(castListener, CastSession.class);
+                          }
+                          castButton.performClick();
+                      } catch (Throwable castError) {
+                          Toast.makeText(ExoPlayerActivity.this, "Casting is unavailable on this device.", Toast.LENGTH_SHORT).show();
+                      }
+                  });
                   aspectButton.setOnClickListener(v -> cycleAspectRatio());
                   controls.setVisibility(View.GONE);
                   playerView.setOnClickListener(v -> showOverlay());
