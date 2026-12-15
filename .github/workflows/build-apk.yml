@@ -374,7 +374,7 @@ jobs:
                   try {
                       castContext = CastContext.getSharedInstance(this);
                       sessionManager = castContext.getSessionManager();
-                      com.google.android.gms.cast.framework.media.CastButtonFactory.setUpMediaRouteButton(this, castButton);
+                      com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(this, castButton);
                   } catch (Exception castError) { castButton.setVisibility(View.GONE); }
                   aspectButton.setOnClickListener(v -> cycleAspectRatio());
                   controls.setVisibility(View.GONE);
@@ -431,7 +431,7 @@ jobs:
                       MediaInfo info = new MediaInfo.Builder(streamUrl)
                           .setStreamType(isLive ? MediaInfo.STREAM_TYPE_LIVE : MediaInfo.STREAM_TYPE_BUFFERED)
                           .setContentType(mime).setMetadata(metadata).build();
-                      remote.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).setCurrentTime(localPosition / 1000.0).build());
+                      remote.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).setCurrentTime(localPosition).build());
                       if (player != null) player.pause();
                       playerView.setVisibility(View.INVISIBLE);
                       showOverlay();
@@ -450,8 +450,6 @@ jobs:
 
               private void cycleAspectRatio() {
                   aspectMode = (aspectMode + 1) % aspectNames.length;
-                  androidx.media3.ui.AspectRatioFrameLayout frame = playerView.getContentFrame();
-                  frame.setAspectRatio(0f);
                   switch (aspectMode) {
                       case 0:
                       case 1:
@@ -462,15 +460,12 @@ jobs:
                           break;
                       case 3:
                           playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
-                          frame.setAspectRatio(16f / 9f);
                           break;
                       case 4:
                           playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
-                          frame.setAspectRatio(4f / 3f);
                           break;
                       case 5:
                           playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
-                          frame.setAspectRatio(0f);
                           break;
                   }
                   aspectButton.setContentDescription("Aspect ratio: " + aspectNames[aspectMode]);
