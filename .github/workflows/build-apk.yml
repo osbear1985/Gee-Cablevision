@@ -101,6 +101,9 @@ jobs:
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true">
+                  <meta-data
+                      android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+                      android:value="com.geecablevision.player.CastOptionsProvider" />
                   <activity
                       android:name=".ExoPlayerActivity"
                       android:configChanges="orientation|screenSize|keyboardHidden"
@@ -236,6 +239,21 @@ jobs:
               }
           }
           EOF
+          cat > app/src/main/java/com/geecablevision/player/CastOptionsProvider.java <<'EOF'
+          package com.geecablevision.player;
+          import android.content.Context;
+          import com.google.android.gms.cast.framework.OptionsProvider;
+          import com.google.android.gms.cast.framework.CastOptions;
+          import com.google.android.gms.cast.framework.SessionProvider;
+          import java.util.List;
+          public class CastOptionsProvider implements OptionsProvider {
+              @Override public CastOptions getCastOptions(Context context) {
+                  return new CastOptions.Builder().setReceiverApplicationId(
+                      com.google.android.gms.cast.CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID).build();
+              }
+              @Override public List<SessionProvider> getAdditionalSessionProviders(Context context) { return null; }
+          }
+          EOF
           cat > app/src/main/java/com/geecablevision/player/ExoPlayerActivity.java <<'EOF'
           package com.geecablevision.player;
 
@@ -253,6 +271,15 @@ jobs:
           import android.view.ViewConfiguration;
           import android.os.Handler;
           import android.os.Looper;
+          import androidx.mediarouter.app.MediaRouteButton;
+          import com.google.android.gms.cast.MediaInfo;
+          import com.google.android.gms.cast.MediaMetadata;
+          import com.google.android.gms.cast.MediaLoadRequestData;
+          import com.google.android.gms.cast.framework.CastContext;
+          import com.google.android.gms.cast.framework.CastSession;
+          import com.google.android.gms.cast.framework.SessionManager;
+          import com.google.android.gms.cast.framework.SessionManagerListener;
+          import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 
           import androidx.media3.common.MediaItem;
           import androidx.media3.common.PlaybackException;
@@ -270,6 +297,22 @@ jobs:
               private boolean isLive;
               private FrameLayout controls;
               private ImageButton aspectButton;
+              private MediaRouteButton castButton;
+              private CastContext castContext;
+              private SessionManager sessionManager;
+              private long localPosition;
+              private String streamUrl, streamTitle;
+              private final SessionManagerListener<CastSession> castListener = new SessionManagerListener<CastSession>() {
+                  @Override public void onSessionStarted(CastSession session, String id) { sendToCast(session); }
+                  @Override public void onSessionResumed(CastSession session, boolean suspended) { sendToCast(session); }
+                  @Override public void onSessionEnded(CastSession session, int error) { restoreLocalPlayback(); }
+                  @Override public void onSessionStarting(CastSession session) { }
+                  @Override public void onSessionStartFailed(CastSession session, int error) { Toast.makeText(ExoPlayerActivity.this, "Unable to connect to Cast device.", Toast.LENGTH_SHORT).show(); }
+                  @Override public void onSessionEnding(CastSession session) { }
+                  @Override public void onSessionResuming(CastSession session, String id) { }
+                  @Override public void onSessionResumeFailed(CastSession session, int error) { }
+                  @Override public void onSessionSuspended(CastSession session, int reason) { }
+              };
               private int aspectMode = 0;
               private final String[] aspectNames = {"Best Fit", "Fit Screen", "Fill", "16:9", "4:3", "Center"};
               private final Handler overlayHandler = new Handler(Looper.getMainLooper());
@@ -280,6 +323,8 @@ jobs:
                   super.onCreate(savedInstanceState);
                   String url = getIntent().getStringExtra("stream_url");
                   String title = getIntent().getStringExtra("stream_title");
+                  streamUrl = url;
+                  streamTitle = title;
                   liveChannelsJson = getIntent().getStringExtra("live_channels_json");
                   isLive = liveChannelsJson != null && !liveChannelsJson.isEmpty();
                   if (url == null || url.isEmpty()) {
@@ -321,6 +366,16 @@ jobs:
                   FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(52, 52, Gravity.BOTTOM | Gravity.END);
                   aspectLp.setMargins(0, 0, 14, 14);
                   controls.addView(aspectButton, aspectLp);
+                  castButton = new MediaRouteButton(this);
+                  castButton.setAlpha(0.38f);
+                  FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(48, 48, Gravity.TOP | Gravity.END);
+                  castLp.setMargins(0, 12, 14, 0);
+                  controls.addView(castButton, castLp);
+                  try {
+                      castContext = CastContext.getSharedInstance(this);
+                      sessionManager = castContext.getSessionManager();
+                      com.google.android.gms.cast.framework.media.CastButtonFactory.setUpMediaRouteButton(this, castButton);
+                  } catch (Exception castError) { castButton.setVisibility(View.GONE); }
                   aspectButton.setOnClickListener(v -> cycleAspectRatio());
                   controls.setVisibility(View.GONE);
                   playerView.setOnClickListener(v -> showOverlay());
@@ -361,6 +416,31 @@ jobs:
                   player.play();
               }
 
+              private void sendToCast(CastSession session) {
+                  try {
+                      RemoteMediaClient remote = session.getRemoteMediaClient();
+                      if (remote == null || streamUrl == null) return;
+                      localPosition = player == null ? 0 : player.getCurrentPosition();
+                      String lower = streamUrl.toLowerCase(java.util.Locale.US);
+                      String mime = lower.contains(".m3u8") ? "application/x-mpegURL"
+                          : lower.contains(".mp4") ? "video/mp4"
+                          : lower.contains(".mpd") ? "application/dash+xml"
+                          : lower.contains(".ts") ? "video/mp2t" : "application/octet-stream";
+                      MediaMetadata metadata = new MediaMetadata(isLive ? MediaMetadata.MEDIA_TYPE_TV_SHOW : MediaMetadata.MEDIA_TYPE_MOVIE);
+                      metadata.putString(MediaMetadata.KEY_TITLE, streamTitle == null ? "Gee Cablevision" : streamTitle);
+                      MediaInfo info = new MediaInfo.Builder(streamUrl)
+                          .setStreamType(isLive ? MediaInfo.STREAM_TYPE_LIVE : MediaInfo.STREAM_TYPE_BUFFERED)
+                          .setContentType(mime).setMetadata(metadata).build();
+                      remote.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).setCurrentTime(localPosition / 1000.0).build());
+                      if (player != null) player.pause();
+                      playerView.setVisibility(View.INVISIBLE);
+                      showOverlay();
+                  } catch (Exception e) { Toast.makeText(this, "This stream could not be sent to Cast.", Toast.LENGTH_LONG).show(); }
+              }
+              private void restoreLocalPlayback() {
+                  if (playerView != null) playerView.setVisibility(View.VISIBLE);
+                  if (player != null) { player.seekTo(localPosition); player.play(); }
+              }
               private void showOverlay() {
                   if (controls == null) return;
                   controls.setVisibility(View.VISIBLE);
@@ -431,7 +511,13 @@ jobs:
               }
 
               @Override
+              protected void onStart() {
+                  super.onStart();
+                  if (sessionManager != null) sessionManager.addSessionManagerListener(castListener, CastSession.class);
+              }
+              @Override
               protected void onStop() {
+                  if (sessionManager != null) sessionManager.removeSessionManagerListener(castListener, CastSession.class);
                   super.onStop();
                   if (player != null) {
                       player.release();
