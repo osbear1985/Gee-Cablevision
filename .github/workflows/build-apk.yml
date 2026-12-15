@@ -251,6 +251,8 @@ jobs:
           import android.view.Gravity;
           import android.view.MotionEvent;
           import android.view.ViewConfiguration;
+          import android.os.Handler;
+          import android.os.Looper;
 
           import androidx.media3.common.MediaItem;
           import androidx.media3.common.PlaybackException;
@@ -266,6 +268,12 @@ jobs:
               private String liveChannelsJson;
               private float downX, downY;
               private boolean isLive;
+              private FrameLayout controls;
+              private ImageButton aspectButton;
+              private int aspectMode = 0;
+              private final String[] aspectNames = {"Best Fit", "Fit Screen", "Fill", "16:9", "4:3", "Center"};
+              private final Handler overlayHandler = new Handler(Looper.getMainLooper());
+              private final Runnable hideOverlay = () -> { if (controls != null) controls.setVisibility(View.GONE); };
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -299,6 +307,23 @@ jobs:
                   backLp.setMargins(12, 12, 0, 0);
                   root.addView(back, backLp);
                   back.setOnClickListener(v -> finish());
+
+                  controls = new FrameLayout(this);
+                  controls.setBackgroundColor(Color.TRANSPARENT);
+                  FrameLayout.LayoutParams controlsLp = new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                  root.addView(controls, controlsLp);
+                  aspectButton = new ImageButton(this);
+                  aspectButton.setImageResource(android.R.drawable.ic_menu_crop);
+                  aspectButton.setColorFilter(Color.WHITE);
+                  aspectButton.setBackground(new ColorDrawable(0x33000000));
+                  aspectButton.setAlpha(0.42f);
+                  FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(52, 52, Gravity.BOTTOM | Gravity.END);
+                  aspectLp.setMargins(0, 0, 14, 14);
+                  controls.addView(aspectButton, aspectLp);
+                  aspectButton.setOnClickListener(v -> cycleAspectRatio());
+                  controls.setVisibility(View.GONE);
+                  playerView.setOnClickListener(v -> showOverlay());
                   setContentView(root);
                   root.setOnTouchListener((v, event) -> {
                       if (!isLive) return false;
@@ -334,6 +359,43 @@ jobs:
                   player.setMediaItem(MediaItem.fromUri(url));
                   player.prepare();
                   player.play();
+              }
+
+              private void showOverlay() {
+                  if (controls == null) return;
+                  controls.setVisibility(View.VISIBLE);
+                  overlayHandler.removeCallbacks(hideOverlay);
+                  overlayHandler.postDelayed(hideOverlay, 3500);
+              }
+
+              private void cycleAspectRatio() {
+                  aspectMode = (aspectMode + 1) % aspectNames.length;
+                  androidx.media3.ui.AspectRatioFrameLayout frame = playerView.getContentFrame();
+                  frame.setAspectRatio(0f);
+                  switch (aspectMode) {
+                      case 0:
+                      case 1:
+                          playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                          break;
+                      case 2:
+                          playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                          break;
+                      case 3:
+                          playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                          frame.setAspectRatio(16f / 9f);
+                          break;
+                      case 4:
+                          playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                          frame.setAspectRatio(4f / 3f);
+                          break;
+                      case 5:
+                          playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                          frame.setAspectRatio(0f);
+                          break;
+                  }
+                  aspectButton.setContentDescription("Aspect ratio: " + aspectNames[aspectMode]);
+                  Toast.makeText(this, aspectNames[aspectMode], Toast.LENGTH_SHORT).show();
+                  showOverlay();
               }
 
               private void switchLiveChannel(int direction) {
