@@ -346,10 +346,10 @@ jobs:
                   ImageButton back = new ImageButton(this);
                   back.setImageResource(android.R.drawable.ic_media_previous);
                   back.setColorFilter(android.graphics.Color.WHITE);
-                  back.setBackgroundColor(0x33000000);
-                  back.setAlpha(0.28f);
-                  FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(52, 52, android.view.Gravity.TOP | android.view.Gravity.START);
-                  backLp.setMargins(12, 12, 0, 0);
+                  back.setBackgroundColor(0x22000000);
+                  back.setAlpha(0.18f);
+                  FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(44, 44, android.view.Gravity.TOP | android.view.Gravity.START);
+                  backLp.setMargins(26, 26, 0, 0);
                   root.addView(back, backLp);
                   back.setOnClickListener(v -> finish());
 
@@ -361,18 +361,18 @@ jobs:
                   aspectButton = new ImageButton(this);
                   aspectButton.setImageResource(android.R.drawable.ic_menu_crop);
                   aspectButton.setColorFilter(Color.WHITE);
-                  aspectButton.setBackground(new ColorDrawable(0x33000000));
-                  aspectButton.setAlpha(0.42f);
-                  FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(52, 52, Gravity.BOTTOM | Gravity.END);
-                  aspectLp.setMargins(0, 0, 14, 14);
+                  aspectButton.setBackground(new ColorDrawable(0x22000000));
+                  aspectButton.setAlpha(0.20f);
+                  FrameLayout.LayoutParams aspectLp = new FrameLayout.LayoutParams(44, 44, Gravity.BOTTOM | Gravity.END);
+                  aspectLp.setMargins(0, 0, 26, 26);
                   controls.addView(aspectButton, aspectLp);
                   ImageButton castLauncher = new ImageButton(this);
                   castLauncher.setImageResource(android.R.drawable.ic_menu_share);
                   castLauncher.setColorFilter(Color.WHITE);
-                  castLauncher.setBackground(new ColorDrawable(0x22000000));
-                  castLauncher.setAlpha(0.28f);
+                  castLauncher.setBackground(new ColorDrawable(0x18000000));
+                  castLauncher.setAlpha(0.18f);
                   FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(40, 40, Gravity.TOP | Gravity.END);
-                  castLp.setMargins(0, 14, 14, 0);
+                  castLp.setMargins(0, 26, 26, 0);
                   controls.addView(castLauncher, castLp);
                   castLauncher.setOnClickListener(v -> {
                       try {
@@ -380,14 +380,18 @@ jobs:
                               castContext = CastContext.getSharedInstance(getApplicationContext());
                               sessionManager = castContext.getSessionManager();
                               castButton = new MediaRouteButton(ExoPlayerActivity.this);
-                              castButton.setAlpha(0.38f);
-                              FrameLayout.LayoutParams routeLp = new FrameLayout.LayoutParams(48, 48, Gravity.TOP | Gravity.END);
-                              routeLp.setMargins(0, 10, 10, 0);
+                              castButton.setAlpha(0.28f);
+                              FrameLayout.LayoutParams routeLp = new FrameLayout.LayoutParams(44, 44, Gravity.TOP | Gravity.END);
+                              routeLp.setMargins(0, 26, 26, 0);
+                              controls.removeView(castLauncher);
                               controls.addView(castButton, routeLp);
                               com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(ExoPlayerActivity.this, castButton);
                               sessionManager.addSessionManagerListener(castListener, CastSession.class);
+                              overlayHandler.removeCallbacks(hideOverlay);
+                              overlayHandler.postDelayed(hideOverlay, 8000);
+                              Toast.makeText(ExoPlayerActivity.this, "Tap the Cast icon to choose your TV.", Toast.LENGTH_SHORT).show();
+                              return;
                           }
-                          castButton.performClick();
                       } catch (Throwable castError) {
                           Toast.makeText(ExoPlayerActivity.this, "Casting is unavailable on this device.", Toast.LENGTH_SHORT).show();
                       }
