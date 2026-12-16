@@ -99,7 +99,7 @@ jobs:
                   android:allowBackup="false"
                   android:icon="@drawable/ic_launcher"
                   android:label="Gee-Cablevision"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar"
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true">
                   <meta-data
@@ -283,7 +283,7 @@ jobs:
                   originalCastLive = live;
                   try {
                       if (originalCastButton == null) {
-                          originalCastContext = CastContext.getSharedInstance(getApplicationContext());
+                          originalCastContext = CastContext.getSharedInstance(MainActivity.this);
                           originalSessionManager = originalCastContext.getSessionManager();
                           originalCastButton = new MediaRouteButton(this);
                           originalCastButton.setAlpha(0.24f);
@@ -303,7 +303,10 @@ jobs:
                           sendOriginalToCast(activeSession);
                       }
                   } catch (Throwable error) {
-                      Toast.makeText(this, "Cast is unavailable: " + error.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+                      String detail = error.getClass().getSimpleName();
+                      if (error.getMessage() != null && !error.getMessage().isEmpty()) detail += ": " + error.getMessage();
+                      android.util.Log.e("GeeCablevisionCast", "Original-player Cast initialization failed", error);
+                      Toast.makeText(this, "Cast setup failed: " + detail, Toast.LENGTH_LONG).show();
                   }
               }
 
@@ -387,12 +390,13 @@ jobs:
           import com.google.android.gms.cast.framework.CastOptions;
           import com.google.android.gms.cast.framework.SessionProvider;
           import java.util.List;
+          import java.util.Collections;
           public class CastOptionsProvider implements OptionsProvider {
               @Override public CastOptions getCastOptions(Context context) {
                   return new CastOptions.Builder().setReceiverApplicationId(
                       com.google.android.gms.cast.CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID).build();
               }
-              @Override public List<SessionProvider> getAdditionalSessionProviders(Context context) { return null; }
+              @Override public List<SessionProvider> getAdditionalSessionProviders(Context context) { return Collections.emptyList(); }
           }
           EOF
           cat > app/src/main/java/com/geecablevision/player/ExoPlayerActivity.java <<'EOF'
