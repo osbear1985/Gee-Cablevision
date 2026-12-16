@@ -3,7 +3,7 @@ name: Build Gee Cablevision ExoPlayer APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, build-66-guide-cast-seek]
 
 permissions:
   contents: write
@@ -99,7 +99,7 @@ jobs:
                   android:allowBackup="false"
                   android:icon="@drawable/ic_launcher"
                   android:label="Gee-Cablevision"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar"
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true">
                   <meta-data
@@ -139,6 +139,19 @@ jobs:
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
           import android.view.WindowManager;
+          import android.widget.Toast;
+          import android.graphics.Color;
+          import android.graphics.drawable.ColorDrawable;
+          import android.view.Gravity;
+          import androidx.mediarouter.app.MediaRouteButton;
+          import com.google.android.gms.cast.MediaInfo;
+          import com.google.android.gms.cast.MediaMetadata;
+          import com.google.android.gms.cast.MediaLoadRequestData;
+          import com.google.android.gms.cast.framework.CastContext;
+          import com.google.android.gms.cast.framework.CastSession;
+          import com.google.android.gms.cast.framework.SessionManager;
+          import com.google.android.gms.cast.framework.SessionManagerListener;
+          import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 
           public class MainActivity extends Activity {
               private static final String PLAYER_URL =
@@ -147,6 +160,22 @@ jobs:
               private FrameLayout root;
               private View customView;
               private WebChromeClient.CustomViewCallback customViewCallback;
+              private MediaRouteButton originalCastButton;
+              private CastContext originalCastContext;
+              private SessionManager originalSessionManager;
+              private String originalCastUrl, originalCastTitle;
+              private boolean originalCastLive;
+              private final SessionManagerListener<CastSession> originalCastListener = new SessionManagerListener<CastSession>() {
+                  @Override public void onSessionStarted(CastSession session, String id) { sendOriginalToCast(session); }
+                  @Override public void onSessionResumed(CastSession session, boolean suspended) { sendOriginalToCast(session); }
+                  @Override public void onSessionEnded(CastSession session, int error) { }
+                  @Override public void onSessionStarting(CastSession session) { }
+                  @Override public void onSessionStartFailed(CastSession session, int error) { Toast.makeText(MainActivity.this, "Unable to connect to Cast device.", Toast.LENGTH_SHORT).show(); }
+                  @Override public void onSessionEnding(CastSession session) { }
+                  @Override public void onSessionResuming(CastSession session, String id) { }
+                  @Override public void onSessionResumeFailed(CastSession session, int error) { }
+                  @Override public void onSessionSuspended(CastSession session, int reason) { }
+              };
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -204,6 +233,16 @@ jobs:
                       }
 
                       @JavascriptInterface
+                      public void castMedia(String url, String title, boolean live) {
+                          try {
+                              Uri uri = Uri.parse(url);
+                              String scheme = uri.getScheme();
+                              if (!uri.isAbsolute() || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) return;
+                              runOnUiThread(() -> showOriginalCastButton(url, title, live));
+                          } catch (Exception ignored) { }
+                      }
+
+                      @JavascriptInterface
                       public void openExternal(String url) {
                           try {
                               Uri uri = Uri.parse(url);
@@ -236,6 +275,62 @@ jobs:
                           ViewGroup.LayoutParams.MATCH_PARENT));
                   setContentView(root);
                   webView.loadUrl(PLAYER_URL);
+              }
+
+              private void showOriginalCastButton(String url, String title, boolean live) {
+                  originalCastUrl = url;
+                  originalCastTitle = title == null ? "Gee Cablevision" : title;
+                  originalCastLive = live;
+                  try {
+                      if (originalCastButton == null) {
+                          originalCastContext = CastContext.getSharedInstance(MainActivity.this);
+                          originalSessionManager = originalCastContext.getSessionManager();
+                          originalCastButton = new MediaRouteButton(this);
+                          originalCastButton.setAlpha(0.24f);
+                          originalCastButton.setBackground(new ColorDrawable(0x18000000));
+                          FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(52, 52, Gravity.TOP | Gravity.END);
+                          lp.setMargins(0, 78, 28, 0);
+                          root.addView(originalCastButton, lp);
+                          com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(this, originalCastButton);
+                          originalSessionManager.addSessionManagerListener(originalCastListener, CastSession.class);
+                          // Open the native device picker from the HTML player's Cast control.
+                          originalCastButton.post(() -> originalCastButton.performClick());
+                      }
+                      originalCastButton.setVisibility(View.VISIBLE);
+                      originalCastButton.bringToFront();
+                      // If a TV is already connected, send the newly selected stream
+                      // immediately instead of requiring the user to reconnect.
+                      CastSession activeSession = originalSessionManager.getCurrentCastSession();
+                      if (activeSession != null && activeSession.isConnected()) {
+                          sendOriginalToCast(activeSession);
+                      }
+                  } catch (Throwable error) {
+                      String detail = error.getClass().getSimpleName();
+                      if (error.getMessage() != null && !error.getMessage().isEmpty()) detail += ": " + error.getMessage();
+                      android.util.Log.e("GeeCablevisionCast", "Original-player Cast initialization failed", error);
+                      Toast.makeText(this, "Cast setup failed: " + detail, Toast.LENGTH_LONG).show();
+                  }
+              }
+
+              private void sendOriginalToCast(CastSession session) {
+                  try {
+                      RemoteMediaClient remote = session.getRemoteMediaClient();
+                      if (remote == null || originalCastUrl == null) return;
+                      String lower = originalCastUrl.toLowerCase(java.util.Locale.US);
+                      String mime = lower.contains(".m3u8") ? "application/x-mpegURL"
+                          : lower.contains(".mp4") ? "video/mp4"
+                          : lower.contains(".mpd") ? "application/dash+xml"
+                          : lower.contains(".ts") ? "video/mp2t" : "application/octet-stream";
+                      MediaMetadata metadata = new MediaMetadata(originalCastLive ? MediaMetadata.MEDIA_TYPE_TV_SHOW : MediaMetadata.MEDIA_TYPE_MOVIE);
+                      metadata.putString(MediaMetadata.KEY_TITLE, originalCastTitle == null ? "Gee Cablevision" : originalCastTitle);
+                      MediaInfo info = new MediaInfo.Builder(originalCastUrl)
+                          .setStreamType(originalCastLive ? MediaInfo.STREAM_TYPE_LIVE : MediaInfo.STREAM_TYPE_BUFFERED)
+                          .setContentType(mime).setMetadata(metadata).build();
+                      remote.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build());
+                      if (webView != null) webView.evaluateJavascript("(function(){var v=document.getElementById('v');if(v)v.pause();})()", null);
+                  } catch (Exception error) {
+                      Toast.makeText(this, "This stream could not be sent to Cast.", Toast.LENGTH_LONG).show();
+                  }
               }
 
               private void hideCustomView() {
@@ -277,6 +372,10 @@ jobs:
 
               @Override
               protected void onDestroy() {
+                  if (originalSessionManager != null) {
+                      originalSessionManager.removeSessionManagerListener(originalCastListener, CastSession.class);
+                      originalSessionManager = null;
+                  }
                   if (webView != null) {
                       webView.stopLoading();
                       webView.destroy();
@@ -293,12 +392,13 @@ jobs:
           import com.google.android.gms.cast.framework.CastOptions;
           import com.google.android.gms.cast.framework.SessionProvider;
           import java.util.List;
+          import java.util.Collections;
           public class CastOptionsProvider implements OptionsProvider {
               @Override public CastOptions getCastOptions(Context context) {
                   return new CastOptions.Builder().setReceiverApplicationId(
                       com.google.android.gms.cast.CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID).build();
               }
-              @Override public List<SessionProvider> getAdditionalSessionProviders(Context context) { return null; }
+              @Override public List<SessionProvider> getAdditionalSessionProviders(Context context) { return Collections.emptyList(); }
           }
           EOF
           cat > app/src/main/java/com/geecablevision/player/ExoPlayerActivity.java <<'EOF'
