@@ -296,6 +296,12 @@ jobs:
                       }
                       originalCastButton.setVisibility(View.VISIBLE);
                       originalCastButton.bringToFront();
+                      // If a TV is already connected, send the newly selected stream
+                      // immediately instead of requiring the user to reconnect.
+                      CastSession activeSession = originalSessionManager.getCurrentCastSession();
+                      if (activeSession != null && activeSession.isConnected()) {
+                          sendOriginalToCast(activeSession);
+                      }
                   } catch (Throwable error) {
                       Toast.makeText(this, "Cast is unavailable: " + error.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
                   }
