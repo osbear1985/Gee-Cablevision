@@ -139,6 +139,19 @@ jobs:
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
           import android.view.WindowManager;
+          import android.widget.Toast;
+          import android.graphics.Color;
+          import android.graphics.drawable.ColorDrawable;
+          import android.view.Gravity;
+          import androidx.mediarouter.app.MediaRouteButton;
+          import com.google.android.gms.cast.MediaInfo;
+          import com.google.android.gms.cast.MediaMetadata;
+          import com.google.android.gms.cast.MediaLoadRequestData;
+          import com.google.android.gms.cast.framework.CastContext;
+          import com.google.android.gms.cast.framework.CastSession;
+          import com.google.android.gms.cast.framework.SessionManager;
+          import com.google.android.gms.cast.framework.SessionManagerListener;
+          import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 
           public class MainActivity extends Activity {
               private static final String PLAYER_URL =
@@ -147,6 +160,22 @@ jobs:
               private FrameLayout root;
               private View customView;
               private WebChromeClient.CustomViewCallback customViewCallback;
+              private MediaRouteButton originalCastButton;
+              private CastContext originalCastContext;
+              private SessionManager originalSessionManager;
+              private String originalCastUrl, originalCastTitle;
+              private boolean originalCastLive;
+              private final SessionManagerListener<CastSession> originalCastListener = new SessionManagerListener<CastSession>() {
+                  @Override public void onSessionStarted(CastSession session, String id) { sendOriginalToCast(session); }
+                  @Override public void onSessionResumed(CastSession session, boolean suspended) { sendOriginalToCast(session); }
+                  @Override public void onSessionEnded(CastSession session, int error) { }
+                  @Override public void onSessionStarting(CastSession session) { }
+                  @Override public void onSessionStartFailed(CastSession session, int error) { Toast.makeText(MainActivity.this, "Unable to connect to Cast device.", Toast.LENGTH_SHORT).show(); }
+                  @Override public void onSessionEnding(CastSession session) { }
+                  @Override public void onSessionResuming(CastSession session, String id) { }
+                  @Override public void onSessionResumeFailed(CastSession session, int error) { }
+                  @Override public void onSessionSuspended(CastSession session, int reason) { }
+              };
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -204,6 +233,16 @@ jobs:
                       }
 
                       @JavascriptInterface
+                      public void castMedia(String url, String title, boolean live) {
+                          try {
+                              Uri uri = Uri.parse(url);
+                              String scheme = uri.getScheme();
+                              if (!uri.isAbsolute() || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) return;
+                              runOnUiThread(() -> showOriginalCastButton(url, title, live));
+                          } catch (Exception ignored) { }
+                      }
+
+                      @JavascriptInterface
                       public void openExternal(String url) {
                           try {
                               Uri uri = Uri.parse(url);
@@ -236,6 +275,51 @@ jobs:
                           ViewGroup.LayoutParams.MATCH_PARENT));
                   setContentView(root);
                   webView.loadUrl(PLAYER_URL);
+              }
+
+              private void showOriginalCastButton(String url, String title, boolean live) {
+                  originalCastUrl = url;
+                  originalCastTitle = title == null ? "Gee Cablevision" : title;
+                  originalCastLive = live;
+                  try {
+                      if (originalCastButton == null) {
+                          originalCastContext = CastContext.getSharedInstance(getApplicationContext());
+                          originalSessionManager = originalCastContext.getSessionManager();
+                          originalCastButton = new MediaRouteButton(this);
+                          originalCastButton.setAlpha(0.24f);
+                          originalCastButton.setBackground(new ColorDrawable(0x18000000));
+                          FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(52, 52, Gravity.TOP | Gravity.END);
+                          lp.setMargins(0, 78, 28, 0);
+                          root.addView(originalCastButton, lp);
+                          com.google.android.gms.cast.framework.CastButtonFactory.setUpMediaRouteButton(this, originalCastButton);
+                          originalSessionManager.addSessionManagerListener(originalCastListener, CastSession.class);
+                      }
+                      originalCastButton.setVisibility(View.VISIBLE);
+                      originalCastButton.bringToFront();
+                  } catch (Throwable error) {
+                      Toast.makeText(this, "Cast is unavailable: " + error.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+                  }
+              }
+
+              private void sendOriginalToCast(CastSession session) {
+                  try {
+                      RemoteMediaClient remote = session.getRemoteMediaClient();
+                      if (remote == null || originalCastUrl == null) return;
+                      String lower = originalCastUrl.toLowerCase(java.util.Locale.US);
+                      String mime = lower.contains(".m3u8") ? "application/x-mpegURL"
+                          : lower.contains(".mp4") ? "video/mp4"
+                          : lower.contains(".mpd") ? "application/dash+xml"
+                          : lower.contains(".ts") ? "video/mp2t" : "application/octet-stream";
+                      MediaMetadata metadata = new MediaMetadata(originalCastLive ? MediaMetadata.MEDIA_TYPE_TV_SHOW : MediaMetadata.MEDIA_TYPE_MOVIE);
+                      metadata.putString(MediaMetadata.KEY_TITLE, originalCastTitle == null ? "Gee Cablevision" : originalCastTitle);
+                      MediaInfo info = new MediaInfo.Builder(originalCastUrl)
+                          .setStreamType(originalCastLive ? MediaInfo.STREAM_TYPE_LIVE : MediaInfo.STREAM_TYPE_BUFFERED)
+                          .setContentType(mime).setMetadata(metadata).build();
+                      remote.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build());
+                      if (webView != null) webView.evaluateJavascript("(function(){var v=document.getElementById('v');if(v)v.pause();})()", null);
+                  } catch (Exception error) {
+                      Toast.makeText(this, "This stream could not be sent to Cast.", Toast.LENGTH_LONG).show();
+                  }
               }
 
               private void hideCustomView() {
