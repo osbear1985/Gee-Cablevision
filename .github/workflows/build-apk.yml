@@ -3,7 +3,7 @@ name: Build Gee Cablevision ExoPlayer APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, build-66-guide-cast-seek]
 
 permissions:
   contents: write
