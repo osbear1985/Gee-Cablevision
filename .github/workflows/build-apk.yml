@@ -136,12 +136,17 @@ jobs:
           import android.content.Intent;
           import android.net.Uri;
           import android.view.View;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
           import android.view.WindowManager;
 
           public class MainActivity extends Activity {
               private static final String PLAYER_URL =
                       "https://gee-cablevision-friends.geecablevision.workers.dev";
               private WebView webView;
+              private FrameLayout root;
+              private View customView;
+              private WebChromeClient.CustomViewCallback customViewCallback;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -156,7 +161,27 @@ jobs:
                   settings.setAllowContentAccess(true);
                   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
                   webView.setWebViewClient(new WebViewClient());
-                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onShowCustomView(View view, CustomViewCallback callback) {
+                          if (customView != null) {
+                              callback.onCustomViewHidden();
+                              return;
+                          }
+                          customView = view;
+                          customViewCallback = callback;
+                          webView.setVisibility(View.GONE);
+                          root.addView(customView, new FrameLayout.LayoutParams(
+                                  ViewGroup.LayoutParams.MATCH_PARENT,
+                                  ViewGroup.LayoutParams.MATCH_PARENT));
+                          setImmersiveMode(true);
+                      }
+
+                      @Override
+                      public void onHideCustomView() {
+                          hideCustomView();
+                      }
+                  });
 
                   webView.addJavascriptInterface(new Object() {
                       @JavascriptInterface
@@ -205,8 +230,23 @@ jobs:
                       }
                   }, "GeeNative");
 
-                  setContentView(webView);
+                  root = new FrameLayout(this);
+                  root.addView(webView, new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT));
+                  setContentView(root);
                   webView.loadUrl(PLAYER_URL);
+              }
+
+              private void hideCustomView() {
+                  if (customView == null) return;
+                  root.removeView(customView);
+                  customView = null;
+                  webView.setVisibility(View.VISIBLE);
+                  WebChromeClient.CustomViewCallback callback = customViewCallback;
+                  customViewCallback = null;
+                  setImmersiveMode(false);
+                  if (callback != null) callback.onCustomViewHidden();
               }
 
               private void setImmersiveMode(boolean enabled) {
@@ -226,8 +266,13 @@ jobs:
 
               @Override
               public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) webView.goBack();
-                  else super.onBackPressed();
+                  if (customView != null) {
+                      hideCustomView();
+                  } else if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
               }
 
               @Override
