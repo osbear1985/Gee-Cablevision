@@ -361,6 +361,10 @@ jobs:
 
               @Override
               protected void onDestroy() {
+                  if (originalSessionManager != null) {
+                      originalSessionManager.removeSessionManagerListener(originalCastListener, CastSession.class);
+                      originalSessionManager = null;
+                  }
                   if (webView != null) {
                       webView.stopLoading();
                       webView.destroy();
