@@ -153,7 +153,7 @@ jobs:
           import com.google.android.gms.cast.framework.SessionManagerListener;
           import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 
-          public class MainActivity extends Activity {
+          public class MainActivity extends AppCompatActivity {
               private static final String PLAYER_URL =
                       "https://gee-cablevision-friends.geecablevision.workers.dev";
               private WebView webView;
@@ -283,7 +283,7 @@ jobs:
                   originalCastLive = live;
                   try {
                       if (originalCastButton == null) {
-                          originalCastContext = CastContext.getSharedInstance(MainActivity.this);
+                          originalCastContext = CastContext.getSharedInstance(getApplicationContext());
                           originalSessionManager = originalCastContext.getSessionManager();
                           originalCastButton = new MediaRouteButton(this);
                           originalCastButton.setAlpha(0.24f);
