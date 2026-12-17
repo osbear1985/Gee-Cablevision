@@ -248,7 +248,8 @@ jobs:
 
                       @JavascriptInterface
                       public void openExternal(String url) {
-                          try {                              Uri uri = Uri.parse(url);
+                          try {
+                              Uri uri = Uri.parse(url);
                               String host = uri.getHost();
                               if ("https".equals(uri.getScheme()) &&
                                   ("youtube.com".equals(host) || "www.youtube.com".equals(host) ||
@@ -498,7 +499,8 @@ jobs:
                   root.addView(playerView);
                   ImageButton back = new ImageButton(this);
                   back.setImageResource(android.R.drawable.ic_media_previous);
-                  back.setColorFilter(android.graphics.Color.WHITE);                  back.setBackgroundColor(0x22000000);
+                  back.setColorFilter(android.graphics.Color.WHITE);
+                  back.setBackgroundColor(0x22000000);
                   back.setAlpha(0.18f);
                   FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(44, 44, android.view.Gravity.TOP | android.view.Gravity.START);
                   backLp.setMargins(26, 26, 0, 0);
