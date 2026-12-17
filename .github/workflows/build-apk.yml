@@ -745,3 +745,6 @@ jobs:
         with:
           tag_name: apk-build-${{ github.run_number }}
           name: Gee Cablevision APK build ${{ github.run_number }}
+          body: "Install the attached Gee-Cablevision.apk on your Android device or Android TV."
+          prerelease: true
+          files: app/build/outputs/apk/debug/Gee-Cablevision.apk
