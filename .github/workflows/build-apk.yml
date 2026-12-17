@@ -92,7 +92,8 @@ jobs:
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-feature android:name="android.software.leanback" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.software.leanback" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
@@ -183,7 +184,9 @@ jobs:
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   webView = new WebView(this);
                   WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);\n                  webView.setFocusable(true);\n                  webView.setFocusableInTouchMode(true);
+                  settings.setJavaScriptEnabled(true);
+                  webView.setFocusable(true);
+                  webView.setFocusableInTouchMode(true);
                   settings.setDomStorageEnabled(true);
                   settings.setMediaPlaybackRequiresUserGesture(false);
                   settings.setAllowFileAccess(false);
@@ -247,8 +250,7 @@ jobs:
                           try {
                               Uri uri = Uri.parse(url);
                               String host = uri.getHost();
-                              if ("https".equals(uri.getScheme()) &&
-                                  ("youtube.com".equals(host) || "www.youtube.com".equals(host) ||
+                              if ("https".equals(uri.getScheme()) &&                                  ("youtube.com".equals(host) || "www.youtube.com".equals(host) ||
                                    "m.youtube.com".equals(host))) {
                                   startActivity(new Intent(Intent.ACTION_VIEW, uri));
                               }
@@ -497,8 +499,7 @@ jobs:
                   back.setImageResource(android.R.drawable.ic_media_previous);
                   back.setColorFilter(android.graphics.Color.WHITE);
                   back.setBackgroundColor(0x22000000);
-                  back.setAlpha(0.18f);
-                  FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(44, 44, android.view.Gravity.TOP | android.view.Gravity.START);
+                  back.setAlpha(0.18f);                  FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(44, 44, android.view.Gravity.TOP | android.view.Gravity.START);
                   backLp.setMargins(26, 26, 0, 0);
                   root.addView(back, backLp);
                   back.setOnClickListener(v -> finish());
