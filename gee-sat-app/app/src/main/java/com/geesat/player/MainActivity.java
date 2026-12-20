@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group; Stream(String n,String u){this(n,u,"Uncategorized");} Stream(String n,String u,String g){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;} }
+    static class Stream { String name,url,group,kind; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
@@ -96,16 +96,23 @@ public class MainActivity extends AppCompatActivity {
         io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
-        String base=p.server.replaceAll("/+$","");
-        String auth="username="+enc(p.user)+"&password="+enc(p.pass);
-        JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action=get_live_categories"));
-        java.util.HashMap<String,String> names=new java.util.HashMap<>();
-        for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
-        JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action=get_live_streams"));
-        ArrayList<Stream> out=new ArrayList<>();
-        for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString("stream_id"),ext=o.optString("container_extension","m3u8");if(ext.isEmpty())ext="m3u8";String url=base+"/live/"+enc(p.user)+"/"+enc(p.pass)+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));out.add(new Stream(o.optString("name","Channel "+(i+1)),url,cat));}
+        currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");String auth="username="+enc(p.user)+"&password="+enc(p.pass);ArrayList<Stream> out=new ArrayList<>();
+        loadXtreamSection(out,base,auth,"get_live_categories","get_live_streams","Live TV","live");
+        loadXtreamSection(out,base,auth,"get_vod_categories","get_vod_streams","Movies","movie");
+        loadXtreamSection(out,base,auth,"get_series_categories","get_series","Series","series");
         return out;
     }
+    private void loadXtreamSection(ArrayList<Stream> out,String base,String auth,String catAction,String listAction,String kind,String path)throws Exception{
+        try{
+            JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));java.util.HashMap<String,String> names=new java.util.HashMap<>();
+            for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
+            JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));out.add(new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind));}
+        }catch(Exception ignored){}
+    }
+    private String currentUser,currentPass;
+    private String pUser(){return currentUser==null?"":currentUser;}
+    private String pPass(){return currentPass==null?"":currentPass;}
     private ArrayList<Stream> loadM3u(Playlist p)throws Exception{
         ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=(HttpURLConnection)new URL(p.server).openConnection();
         c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setRequestProperty("User-Agent","GeeSat/1.0");
@@ -126,24 +133,29 @@ public class MainActivity extends AppCompatActivity {
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
     private void showStreams(Playlist p,ArrayList<Stream> streams){
-        if(streams.isEmpty()){toast("No channels found in this playlist.");return;}
-        java.util.LinkedHashSet<String> groupSet=new java.util.LinkedHashSet<>();for(Stream st:streams)groupSet.add(st.group);
-        ArrayList<String> groups=new ArrayList<>();groups.add("All categories");groups.addAll(groupSet);
+        if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(PANEL);
-        TextView title=text(p.name+" — "+streams.size()+" channels",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
-        Spinner category=new Spinner(this);category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,groups));panel.addView(category,match(48));
+        TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
+        String[] kinds={"Live TV","Movies","Series","Favorites"};Spinner section=new Spinner(this);section.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));panel.addView(section,match(48));
+        EditText search=field("Search channels, movies or series",false);panel.addView(search,match(48));
+        Spinner category=new Spinner(this);panel.addView(category,match(48));
         ScrollView sc=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);sc.addView(list);panel.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         TextView count=text("",12,0xff9ba9ba);panel.addView(count);
-        final int[] shown={0};final ArrayList<Stream> filtered=new ArrayList<>();
+        final ArrayList<Stream> filtered=new ArrayList<>();final int[] shown={0};final boolean[] ready={false};
         Runnable render=()->{
-            String selected=(String)category.getSelectedItem();filtered.clear();
-            for(Stream st:streams)if("All categories".equals(selected)||selected.equals(st.group))filtered.add(st);
-            list.removeAllViews();shown[0]=Math.min(100,filtered.size());
-            for(int i=0;i<shown[0];i++)addStreamRow(list,filtered.get(i));
-            count.setText("Showing "+shown[0]+" of "+filtered.size()+" channels");
-            if(filtered.size()>shown[0]){Button more=button("LOAD 100 MORE");list.addView(more,match(48));more.setOnClickListener(v->{int old=shown[0];shown[0]=Math.min(old+100,filtered.size());list.removeView(more);for(int j=old;j<shown[0];j++)addStreamRow(list,filtered.get(j));count.setText("Showing "+shown[0]+" of "+filtered.size()+" channels");if(shown[0]<filtered.size())list.addView(more,match(48));});}
+            String kind=(String)section.getSelectedItem(),cat=(String)category.getSelectedItem(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            filtered.clear();java.util.LinkedHashSet<String> gs=new java.util.LinkedHashSet<>();
+            for(Stream st:streams)if((kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind)))gs.add(st.group);
+            ArrayList<String> options=new ArrayList<>();options.add("All categories");options.addAll(gs);
+            if(!ready[0]||category.getAdapter()==null||category.getAdapter().getCount()!=options.size()){category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,options));ready[0]=true;cat="All categories";}
+            for(Stream st:streams){boolean sectionOk=kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind);if(sectionOk&&(cat.equals("All categories")||cat.equals(st.group))&&(q.isEmpty()||st.name.toLowerCase(java.util.Locale.ROOT).contains(q)||st.group.toLowerCase(java.util.Locale.ROOT).contains(q)))filtered.add(st);}
+            list.removeAllViews();shown[0]=Math.min(100,filtered.size());for(int i=0;i<shown[0];i++)addStreamRow(list,filtered.get(i));
+            count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");
+            if(filtered.size()>shown[0]){Button more=button("LOAD 100 MORE");list.addView(more,match(48));more.setOnClickListener(v->{int old=shown[0];shown[0]=Math.min(old+100,filtered.size());list.removeView(more);for(int j=old;j<shown[0];j++)addStreamRow(list,filtered.get(j));count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");if(shown[0]<filtered.size())list.addView(more,match(48));});}
         };
-        category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){render.run();}});
+        section.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){ready[0]=false;render.run();}});
+        category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){if(ready[0])render.run();}});
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
         render.run();new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
     }
     private void addStreamRow(LinearLayout list,Stream st){
