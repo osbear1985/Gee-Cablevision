@@ -1,24 +1,97 @@
 package com.geesat.player;
 
 import android.os.Bundle;
+import android.graphics.Color;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.*;
+import android.content.SharedPreferences;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.MediaItem;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
 import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class PlayerActivity extends AppCompatActivity {
     private ExoPlayer player;
+    private PlayerView playerView;
+    private LinearLayout root, guideRows, categoryRail;
+    private int screen=0;
+    private int selectedChannel=0;
+    private SharedPreferences prefs;
+    private final int BG=Color.rgb(7,14,29), PANEL=Color.rgb(20,39,65), BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
+    private ArrayList<String> urls,titles,groups,epgIds;
+
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         String url=getIntent().getStringExtra("url");
         if(url==null||url.isEmpty()){finish();return;}
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        urls=MainActivity.liveChannelUrls; titles=MainActivity.liveChannelTitles; groups=MainActivity.liveChannelGroups; epgIds=MainActivity.liveChannelEpgIds;
+        selectedChannel=getIntent().getIntExtra("channel_index",0);
+        prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        PlayerView view=new PlayerView(this);view.setUseController(true);view.setBackgroundColor(0xff000000);setContentView(view);
-        player=new ExoPlayer.Builder(this).build();view.setPlayer(player);ArrayList<String> urls=MainActivity.liveChannelUrls;ArrayList<String> titles=MainActivity.liveChannelTitles;int start=getIntent().getIntExtra("channel_index",0);if(urls!=null&&!urls.isEmpty()){List<MediaItem> items=new ArrayList<>();for(int i=0;i<urls.size();i++){MediaItem.Builder mb=new MediaItem.Builder().setUri(urls.get(i));if(titles!=null&&i<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(i)).build());items.add(mb.build());}player.setMediaItems(items,Math.max(0,Math.min(start,items.size()-1)),0);}else{player.setMediaItem(MediaItem.fromUri(url));}player.prepare();player.play();
+        player=new ExoPlayer.Builder(this).build();
+        playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
+        if(urls!=null&&!urls.isEmpty()){
+            List<MediaItem> items=new ArrayList<>();
+            for(int i=0;i<urls.size();i++){MediaItem.Builder mb=new MediaItem.Builder().setUri(urls.get(i));if(titles!=null&&i<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(i)).build());items.add(mb.build());}
+            selectedChannel=Math.max(0,Math.min(selectedChannel,items.size()-1));player.setMediaItems(items,selectedChannel,0);
+        }else player.setMediaItem(MediaItem.fromUri(url));
+        player.prepare();player.play();showScreen();
     }
+    private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(10,8,10,8);return t;}
+    private void showScreen(){
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);setContentView(root);
+        if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(PANEL);root.addView(top,new LinearLayout.LayoutParams(-1,180));
+        LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(300,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
+        LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
+        String name=currentTitle();info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
+        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));info.addView(label(program.description,13,0xffb9c9dc));}
+        else info.addView(label("Program information unavailable",14,0xffb9c9dc));
+        if(screen==2){
+            LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+            categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0xff102b4b);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(230,-1));buildCategories();
+            ScrollView scroll=new ScrollView(this);guideRows=new LinearLayout(this);guideRows.setOrientation(LinearLayout.VERTICAL);scroll.addView(guideRows);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));buildGuideRows();
+            Button manage=new Button(this);manage.setText("MANAGE CATEGORIES");manage.setOnClickListener(v->manageCategories());root.addView(manage,new LinearLayout.LayoutParams(-1,48));
+        }else{
+            ScrollView scroll=new ScrollView(this);guideRows=new LinearLayout(this);guideRows.setOrientation(LinearLayout.VERTICAL);scroll.addView(guideRows);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));buildGuideRows();
+            Button showCats=new Button(this);showCats.setText("SHOW CATEGORIES");showCats.setOnClickListener(v->{screen=2;showScreen();});root.addView(showCats,new LinearLayout.LayoutParams(-1,48));
+        }
+    }
+    private void buildCategories(){
+        java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
+        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,15,Color.WHITE);categoryRail.addView(t);t.setOnClickListener(v->{selectedCategory=g;buildGuideRows();});}
+    }
+    private String selectedCategory=null;
+    private void buildGuideRows(){
+        if(guideRows==null)return;guideRows.removeAllViews();if(urls==null)return;
+        for(int i=0;i<urls.size();i++){
+            String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";if(!isEnabled(g)||(selectedCategory!=null&&!selectedCategory.equals(g)))continue;
+            final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackgroundColor(i==selectedChannel?0xff174f85:PANEL);guideRows.addView(row,new LinearLayout.LayoutParams(-1,72));
+            TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
+            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),15,Color.WHITE);row.addView(ch,new LinearLayout.LayoutParams(220,-2));
+            String epg=i<epgIds.size()?epgIds.get(i):"";MainActivity.EpgProgram p=programFor(epg);
+            TextView show=label(p==null?"No guide data":time(p.start)+"  "+p.title,14,0xffd5e8ff);row.addView(show,new LinearLayout.LayoutParams(0,-2,1));
+            row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();buildGuideRows();});
+        }
+    }
+    private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
+    private void manageCategories(){
+        java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);ScrollView sc=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);sc.addView(items);box.addView(sc);
+        for(String g:unique){CheckBox cb=new CheckBox(this);cb.setText(g);cb.setTextColor(Color.WHITE);cb.setChecked(isEnabled(g));items.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(g,checked).apply());}
+        new android.app.AlertDialog.Builder(this).setTitle("Show or hide categories").setView(box).setPositiveButton("Done",(d,w)->{selectedCategory=null;showScreen();}).show();
+    }
+    private MainActivity.EpgProgram currentProgram(){String id=selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";return programFor(id);}
+    private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return list.isEmpty()?null:list.get(0);}
+    private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
+    private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
+    @Override public void onBackPressed(){if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
     @Override protected void onStop(){super.onStop();if(player!=null){player.release();player=null;}}
 }
