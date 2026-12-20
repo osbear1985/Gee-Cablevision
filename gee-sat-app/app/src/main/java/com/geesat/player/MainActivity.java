@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     private final int BG=Color.rgb(7,11,19), PANEL=Color.rgb(20,29,43), MINT=Color.rgb(57,245,197);
-    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final ArrayList<Playlist> playlists=new ArrayList<>();
     private LinearLayout root, savedBox;
     private EditText name, server, username, password;
