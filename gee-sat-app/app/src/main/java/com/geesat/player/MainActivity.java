@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,user,pass; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
             JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));java.util.HashMap<String,String> names=new java.util.HashMap<>();
             for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));out.add(new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind));}
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);if(kind.equals("Series")){item.seriesId=id;item.server=base;item.user=currentUser;item.pass=currentPass;}out.add(item);}
         }catch(Exception ignored){}
     }
     private String currentUser,currentPass;
@@ -161,10 +161,38 @@ public class MainActivity extends AppCompatActivity {
     private void addStreamRow(LinearLayout list,Stream st){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         TextView item=text("▶  "+st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);startActivity(in);});
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);startActivity(in);}});
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
+    private void openSeries(Stream series){
+        toast("Loading "+series.name+"…");
+        io.execute(()->{
+            try{
+                String address=series.server+"/player_api.php?username="+enc(series.user)+"&password="+enc(series.pass)+"&action=get_series_info&series_id="+enc(series.seriesId);
+                JSONObject info=new JSONObject(get(address));JSONObject episodes=info.optJSONObject("episodes");
+                if(episodes==null)throw new Exception("This series has no episode list from the provider.");
+                ArrayList<String> seasons=new ArrayList<>();java.util.Iterator<String> keys=episodes.keys();while(keys.hasNext())seasons.add(keys.next());
+                java.util.Collections.sort(seasons,(a,b)->{try{return Integer.compare(Integer.parseInt(a),Integer.parseInt(b));}catch(Exception e){return a.compareTo(b);}});
+                runOnUiThread(()->showSeriesEpisodes(series,episodes,seasons));
+            }catch(Exception e){runOnUiThread(()->toast("Could not load episodes: "+e.getMessage()));}
+        });
+    }
+    private void showSeriesEpisodes(Stream series,JSONObject episodes,ArrayList<String> seasons){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(12,10,12,10);box.setBackgroundColor(PANEL);
+        TextView heading=text(series.name,19,Color.WHITE);heading.setTypeface(null,1);box.addView(heading);
+        Spinner season=new Spinner(this);season.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,seasons));box.addView(season,match(48));
+        ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        Runnable render=()->{
+            rows.removeAllViews();String key=(String)season.getSelectedItem();JSONArray list=episodes.optJSONArray(key);if(list==null)return;
+            for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=series.server+"/series/"+safeEncode(series.user)+"/"+safeEncode(series.pass)+"/"+id+"."+ext;
+                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);rows.addView(item,match(-2));item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",url);in.putExtra("title",series.name+" — "+label);startActivity(in);});
+            }
+        };
+        season.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){render.run();}});
+        render.run();new AlertDialog.Builder(this).setView(box).setPositiveButton("Close",null).show();
+    }
+    private String safeEncode(String s){try{return enc(s);}catch(Exception e){return s;}}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
 }
