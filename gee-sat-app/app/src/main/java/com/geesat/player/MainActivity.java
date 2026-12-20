@@ -151,7 +151,7 @@ public class MainActivity extends AppCompatActivity {
         }finally{c.disconnect();}
     }
     private long xmltvTime(String value){
-        try{String v=value.trim();String pattern=v.length()>=19?"yyyyMMddHHmmss Z":"yyyyMMddHHmmss";SimpleDateFormat f=new SimpleDateFormat(pattern,Locale.US);if(!pattern.contains("Z"))f.setTimeZone(TimeZone.getTimeZone("UTC"));return f.parse(v.substring(0,Math.min(v.length(),pattern.length()==19?19:14))).getTime();}catch(Exception e){return 0;}
+        try{String v=value.trim();SimpleDateFormat f;if(v.matches(".*[+-]\\d{4}$"))f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);else{f=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);f.setTimeZone(TimeZone.getTimeZone("UTC"));}return f.parse(v).getTime();}catch(Exception e){return 0;}
     }
     private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{
         String xml=get(address);XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(new StringReader(xml));
