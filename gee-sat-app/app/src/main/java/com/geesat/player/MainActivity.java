@@ -41,7 +41,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
@@ -178,6 +178,18 @@ public class MainActivity extends AppCompatActivity {
     private void loadArtwork(String address,ImageView view,String kind){
         if(address==null||address.trim().isEmpty()){view.setImageDrawable(null);return;}
         view.setTag(address);io.execute(()->{try{HttpURLConnection con=(HttpURLConnection)new URL(address).openConnection();con.setConnectTimeout(10000);con.setReadTimeout(15000);con.setRequestProperty("User-Agent","GeeSat/1.0");Bitmap bitmap;try{bitmap=BitmapFactory.decodeStream(con.getInputStream());}finally{con.disconnect();}if(bitmap!=null)runOnUiThread(()->{if(address.equals(view.getTag()))view.setImageBitmap(bitmap);});}catch(Exception ignored){}});
+    }
+    private ArrayList<Stream> groupM3uSeries(ArrayList<Stream> source){
+        java.util.LinkedHashMap<String,Stream> folders=new java.util.LinkedHashMap<>();
+        for(Stream st:source){
+            if(!"Series".equals(st.kind)||st.seriesId!=null)continue;
+            String show=st.name; String up=show.toUpperCase(java.util.Locale.ROOT); int p=up.indexOf(" S");
+            if(p>0)show=show.substring(0,p).trim();
+            String key=st.group+"|"+show.toLowerCase(java.util.Locale.ROOT); Stream folder=folders.get(key);
+            if(folder==null){folder=new Stream(show,st.url,st.group,"Series");folder.episodes=new ArrayList<>();folder.artwork=st.artwork;folders.put(key,folder);}
+            folder.episodes.add(st);
+        }
+        ArrayList<Stream> out=new ArrayList<>();for(Stream st:source)if(!"Series".equals(st.kind))out.add(st);out.addAll(folders.values());return out;
     }
     private void openSeries(Stream series){
         toast("Loading "+series.name+"…");
