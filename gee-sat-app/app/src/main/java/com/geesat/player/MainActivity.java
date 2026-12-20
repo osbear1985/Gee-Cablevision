@@ -96,9 +96,15 @@ public class MainActivity extends AppCompatActivity {
         io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
-        String q="username="+enc(p.user)+"&password="+enc(p.pass)+"&action=get_live_streams";
-        String body=get(p.server.replaceAll("/+$","")+"/player_api.php?"+q);JSONArray a=new JSONArray(body);ArrayList<Stream> out=new ArrayList<>();
-        for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString("stream_id"),ext=o.optString("container_extension","m3u8");if(ext.isEmpty())ext="m3u8";String url=p.server.replaceAll("/+$","")+"/live/"+enc(p.user)+"/"+enc(p.pass)+"/"+id+"."+ext;out.add(new Stream(o.optString("name","Channel "+(i+1)),url));}return out;
+        String base=p.server.replaceAll("/+$","");
+        String auth="username="+enc(p.user)+"&password="+enc(p.pass);
+        JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action=get_live_categories"));
+        java.util.HashMap<String,String> names=new java.util.HashMap<>();
+        for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
+        JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action=get_live_streams"));
+        ArrayList<Stream> out=new ArrayList<>();
+        for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString("stream_id"),ext=o.optString("container_extension","m3u8");if(ext.isEmpty())ext="m3u8";String url=base+"/live/"+enc(p.user)+"/"+enc(p.pass)+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));out.add(new Stream(o.optString("name","Channel "+(i+1)),url,cat));}
+        return out;
     }
     private ArrayList<Stream> loadM3u(Playlist p)throws Exception{
         ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=(HttpURLConnection)new URL(p.server).openConnection();
