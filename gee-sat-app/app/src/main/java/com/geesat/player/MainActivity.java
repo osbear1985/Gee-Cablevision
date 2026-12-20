@@ -125,7 +125,7 @@ public class MainActivity extends AppCompatActivity {
                 if(line.startsWith("#EXTINF")){
                     int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
                     int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}
-                }else if(!line.isEmpty()&&!line.startsWith("#")){out.add(new Stream(title,line,group));title="Channel";}
+                }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");out.add(new Stream(title,line,group,kind));title="Channel";}
             }
             reader.close();return out;
         }finally{c.disconnect();}
