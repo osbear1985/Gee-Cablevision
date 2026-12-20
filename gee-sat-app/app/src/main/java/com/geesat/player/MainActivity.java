@@ -32,6 +32,9 @@ public class MainActivity extends AppCompatActivity {
     private EditText name, server, username, password;
     private Spinner type;
     private SharedPreferences prefs;
+    private Playlist currentPlaylist;
+    private ArrayList<Stream> currentStreams;
+    private boolean reopenStreamsAfterPlayer=false;
 
     static class Playlist {
         String name,type,server,user,pass;
@@ -135,7 +138,10 @@ public class MainActivity extends AppCompatActivity {
     }
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
+    @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer&&currentPlaylist!=null&&currentStreams!=null){reopenStreamsAfterPlayer=false;showStreams(currentPlaylist,currentStreams);}}
+
     private void showStreams(Playlist p,ArrayList<Stream> streams){
+        currentPlaylist=p;currentStreams=streams;
         if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(PANEL);
         TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
@@ -165,7 +171,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);startActivity(in);}});poster.setOnClickListener(v->item.performClick());
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);reopenStreamsAfterPlayer=true;startActivity(in);}});poster.setOnClickListener(v->item.performClick());
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
