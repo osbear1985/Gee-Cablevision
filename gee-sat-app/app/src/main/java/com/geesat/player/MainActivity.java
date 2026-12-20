@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url; Stream(String n,String u){name=n;url=u;} }
+    static class Stream { String name,url,group; Stream(String n,String u){this(n,u,"Uncategorized");} Stream(String n,String u,String g){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();}
     private TextView text(String s,int size,int color){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);return v;}
@@ -75,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
             final int index=i; Playlist p=playlists.get(i);
             LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(12,8,12,8); card.setBackgroundColor(PANEL);
             LinearLayout.LayoutParams cp=match(-2); cp.topMargin=8; savedBox.addView(card,cp);
-            TextView label=text(p.name+"\\n"+(p.type.startsWith("Xtream")?"Xtream Codes":"M3U playlist"),15,Color.WHITE); label.setTypeface(null,1); card.addView(label,match(-2));
+            TextView label=text(p.name+"\n"+(p.type.startsWith("Xtream")?"Xtream Codes":"M3U playlist"),15,Color.WHITE); label.setTypeface(null,1); card.addView(label,match(-2));
             LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.CENTER_VERTICAL); card.addView(actions,match(48));
             Button open=button("OPEN"); open.setTextSize(12); LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,44,1); op.rightMargin=5; actions.addView(open,op); open.setOnClickListener(v->loadPlaylist(playlists.get(index)));
             Button edit=button("EDIT"); edit.setTextSize(12); edit.setTextColor(Color.WHITE); edit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff40516a)); LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,44,1); ep.rightMargin=5; actions.addView(edit,ep); edit.setOnClickListener(v->{Playlist selected=playlists.remove(index);name.setText(selected.name);server.setText(selected.server);username.setText(selected.user);password.setText(selected.pass);type.setSelection(selected.type.startsWith("Xtream")?0:1);persist();renderSaved();toast("Edit the details above, then tap ADD PLAYLIST.");});
@@ -92,18 +92,51 @@ public class MainActivity extends AppCompatActivity {
         for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString("stream_id"),ext=o.optString("container_extension","m3u8");if(ext.isEmpty())ext="m3u8";String url=p.server.replaceAll("/+$","")+"/live/"+enc(p.user)+"/"+enc(p.pass)+"/"+id+"."+ext;out.add(new Stream(o.optString("name","Channel "+(i+1)),url));}return out;
     }
     private ArrayList<Stream> loadM3u(Playlist p)throws Exception{
-        String body=get(p.server);String[] lines=body.split("\\r?\\n");ArrayList<Stream> out=new ArrayList<>();String title="Channel";
-        for(String line:lines){line=line.trim();if(line.startsWith("#EXTINF")){int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();}else if(!line.isEmpty()&&!line.startsWith("#")){out.add(new Stream(title,line));title="Channel";}}return out;
+        ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=(HttpURLConnection)new URL(p.server).openConnection();
+        c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setRequestProperty("User-Agent","GeeSat/1.0");
+        try{
+            int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);
+            BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()),32768);
+            String line,title="Channel",group="Uncategorized";
+            while((line=reader.readLine())!=null){
+                line=line.trim();
+                if(line.startsWith("#EXTINF")){
+                    int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
+                    int gi=line.indexOf("group-title=\\\"");if(gi>=0){int gs=gi+12,ge=line.indexOf('\\\"',gs);if(ge>gs)group=line.substring(gs,ge);}
+                }else if(!line.isEmpty()&&!line.startsWith("#")){out.add(new Stream(title,line,group));title="Channel";}
+            }
+            reader.close();return out;
+        }finally{c.disconnect();}
     }
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
     private void showStreams(Playlist p,ArrayList<Stream> streams){
         if(streams.isEmpty()){toast("No channels found in this playlist.");return;}
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(14,10,14,10);panel.setBackgroundColor(PANEL);
+        java.util.LinkedHashSet<String> groupSet=new java.util.LinkedHashSet<>();for(Stream st:streams)groupSet.add(st.group);
+        ArrayList<String> groups=new ArrayList<>();groups.add("All categories");groups.addAll(groupSet);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(PANEL);
         TextView title=text(p.name+" — "+streams.size()+" channels",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
+        Spinner category=new Spinner(this);category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,groups));panel.addView(category,match(48));
         ScrollView sc=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);sc.addView(list);panel.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        for(Stream st:streams){TextView item=text("▶  "+st.name,15,Color.WHITE);item.setPadding(10,13,10,13);item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);startActivity(in);});list.addView(item);}
-        new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
+        TextView count=text("",12,0xff9ba9ba);panel.addView(count);
+        final int[] shown={0};final ArrayList<Stream> filtered=new ArrayList<>();
+        Runnable render=()->{
+            String selected=(String)category.getSelectedItem();filtered.clear();
+            for(Stream st:streams)if("All categories".equals(selected)||selected.equals(st.group))filtered.add(st);
+            list.removeAllViews();shown[0]=Math.min(100,filtered.size());
+            for(int i=0;i<shown[0];i++)addStreamRow(list,filtered.get(i));
+            count.setText("Showing "+shown[0]+" of "+filtered.size()+" channels");
+            if(filtered.size()>shown[0]){Button more=button("LOAD 100 MORE");list.addView(more,match(48));more.setOnClickListener(v->{int old=shown[0];shown[0]=Math.min(old+100,filtered.size());list.removeView(more);for(int j=old;j<shown[0];j++)addStreamRow(list,filtered.get(j));count.setText("Showing "+shown[0]+" of "+filtered.size()+" channels");if(shown[0]<filtered.size())list.addView(more,match(48));});}
+        };
+        category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){render.run();}});
+        render.run();new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
+    }
+    private void addStreamRow(LinearLayout list,Stream st){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
+        TextView item=text("▶  "+st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);startActivity(in);});
+        Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
+        list.addView(row);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
