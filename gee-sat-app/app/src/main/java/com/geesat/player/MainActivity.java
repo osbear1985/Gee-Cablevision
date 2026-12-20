@@ -71,11 +71,15 @@ public class MainActivity extends AppCompatActivity {
     private void renderSaved(){
         savedBox.removeAllViews();
         if(playlists.isEmpty()){TextView empty=text("No playlists added yet.",14,0xff9ba9ba);savedBox.addView(empty);return;}
-        for(int i=0;i<playlists.size();i++){final int index=i;Playlist p=playlists.get(i);LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(12,8,8,8);row.setBackgroundColor(PANEL);LinearLayout.LayoutParams rp=match(62);rp.topMargin=6;savedBox.addView(row,rp);
-            TextView label=text(p.name+"\n"+(p.type.startsWith("Xtream")?"Xtream Codes":"M3U"),14,Color.WHITE);label.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));row.addView(label);
-            Button open=new Button(this);open.setText("OPEN");open.setTextColor(MINT);open.setBackgroundColor(Color.TRANSPARENT);open.setOnClickListener(v->loadPlaylist(playlists.get(index)));row.addView(open);
-            Button edit=new Button(this);edit.setText("EDIT");edit.setTextColor(0xff9ba9ba);edit.setBackgroundColor(Color.TRANSPARENT);edit.setOnClickListener(v->{Playlist selected=playlists.remove(index);name.setText(selected.name);server.setText(selected.server);username.setText(selected.user);password.setText(selected.pass);type.setSelection(selected.type.startsWith("Xtream")?0:1);persist();renderSaved();toast("Edit the details above, then tap ADD PLAYLIST.");});row.addView(edit);
-            Button del=new Button(this);del.setText("×");del.setTextColor(0xffff7777);del.setBackgroundColor(Color.TRANSPARENT);del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Remove "+p.name+"?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{playlists.remove(index);persist();renderSaved();}).show());row.addView(del);
+        for(int i=0;i<playlists.size();i++){
+            final int index=i; Playlist p=playlists.get(i);
+            LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(12,8,12,8); card.setBackgroundColor(PANEL);
+            LinearLayout.LayoutParams cp=match(-2); cp.topMargin=8; savedBox.addView(card,cp);
+            TextView label=text(p.name+"\\n"+(p.type.startsWith("Xtream")?"Xtream Codes":"M3U playlist"),15,Color.WHITE); label.setTypeface(null,1); card.addView(label,match(-2));
+            LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.CENTER_VERTICAL); card.addView(actions,match(48));
+            Button open=button("OPEN"); open.setTextSize(12); LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,44,1); op.rightMargin=5; actions.addView(open,op); open.setOnClickListener(v->loadPlaylist(playlists.get(index)));
+            Button edit=button("EDIT"); edit.setTextSize(12); edit.setTextColor(Color.WHITE); edit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff40516a)); LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,44,1); ep.rightMargin=5; actions.addView(edit,ep); edit.setOnClickListener(v->{Playlist selected=playlists.remove(index);name.setText(selected.name);server.setText(selected.server);username.setText(selected.user);password.setText(selected.pass);type.setSelection(selected.type.startsWith("Xtream")?0:1);persist();renderSaved();toast("Edit the details above, then tap ADD PLAYLIST.");});
+            Button del=button("REMOVE"); del.setTextSize(12); del.setTextColor(Color.WHITE); del.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff713b48)); actions.addView(del,new LinearLayout.LayoutParams(0,44,1)); del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Remove "+p.name+"?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{playlists.remove(index);persist();renderSaved();}).show());
         }
     }
     private void loadPlaylist(Playlist p){
