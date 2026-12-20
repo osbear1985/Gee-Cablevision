@@ -154,10 +154,10 @@ public class MainActivity extends AppCompatActivity {
         Runnable render=()->{
             String kind=(String)section.getSelectedItem(),cat=(String)category.getSelectedItem(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
             filtered.clear();java.util.LinkedHashSet<String> gs=new java.util.LinkedHashSet<>();
-            for(Stream st:streams)if((kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind)))gs.add(st.group);
+            ArrayList<Stream> display=kind.equals("Series")?groupM3uSeries(streams):streams; for(Stream st:display)if((kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind)))gs.add(st.group);
             ArrayList<String> options=new ArrayList<>();options.add("All categories");options.addAll(gs);
             if(!ready[0]||category.getAdapter()==null||category.getAdapter().getCount()!=options.size()){category.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,options));ready[0]=true;cat="All categories";}
-            for(Stream st:streams){boolean sectionOk=kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind);if(sectionOk&&(cat.equals("All categories")||cat.equals(st.group))&&(q.isEmpty()||st.name.toLowerCase(java.util.Locale.ROOT).contains(q)||st.group.toLowerCase(java.util.Locale.ROOT).contains(q)))filtered.add(st);}
+            for(Stream st:display){boolean sectionOk=kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind);if(sectionOk&&(cat.equals("All categories")||cat.equals(st.group))&&(q.isEmpty()||st.name.toLowerCase(java.util.Locale.ROOT).contains(q)||st.group.toLowerCase(java.util.Locale.ROOT).contains(q)))filtered.add(st);}
             list.removeAllViews();shown[0]=Math.min(100,filtered.size());for(int i=0;i<shown[0];i++)addStreamRow(list,filtered.get(i));
             count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");
             if(filtered.size()>shown[0]){Button more=button("LOAD 100 MORE");list.addView(more,match(48));more.setOnClickListener(v->{int old=shown[0];shown[0]=Math.min(old+100,filtered.size());list.removeView(more);for(int j=old;j<shown[0];j++)addStreamRow(list,filtered.get(j));count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");if(shown[0]<filtered.size())list.addView(more,match(48));});}
@@ -192,6 +192,12 @@ public class MainActivity extends AppCompatActivity {
         ArrayList<Stream> out=new ArrayList<>();for(Stream st:source)if(!"Series".equals(st.kind))out.add(st);out.addAll(folders.values());return out;
     }
     private void openSeries(Stream series){
+        if(series.episodes!=null){
+            LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+            ScrollView sc=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);sc.addView(rows);box.addView(sc);
+            for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);rows.addView(item);item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",ep.url);in.putExtra("title",ep.name);reopenStreamsAfterPlayer=true;startActivity(in);});}
+            new AlertDialog.Builder(this).setTitle(series.name).setView(box).setPositiveButton("Close",null).show();return;
+        }
         toast("Loading "+series.name+"…");
         io.execute(()->{
             try{
