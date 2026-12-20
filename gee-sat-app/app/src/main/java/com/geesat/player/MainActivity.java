@@ -37,13 +37,22 @@ public class MainActivity extends AppCompatActivity {
     }
     static class Stream { String name,url,group; Stream(String n,String u){this(n,u,"Uncategorized");} Stream(String n,String u,String g){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;} }
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
+    private void showDeviceOption(boolean firstRun){
+        String[] modes={"Mobile","TV"};
+        int detected=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION==((getResources().getConfiguration().uiMode)&android.content.res.Configuration.UI_MODE_TYPE_MASK)?1:0;
+        int saved=prefs.getInt("device_mode",detected);final int[] choice={saved};
+        new AlertDialog.Builder(this).setTitle("Device Option").setMessage("Choose the layout that best matches your device. You can change this later.").setSingleChoiceItems(modes,saved,(d,w)->choice[0]=w).setPositiveButton("SAVE",(d,w)->{prefs.edit().putInt("device_mode",choice[0]).apply();applyDeviceMode();toast(choice[0]==1?"TV mode saved":"Mobile mode saved");}).setNegativeButton(firstRun?"Use detected device":"Cancel",(d,w)->{if(firstRun){prefs.edit().putInt("device_mode",detected).apply();applyDeviceMode();}}).setCancelable(!firstRun).show();
+    }
+    private void applyDeviceMode(){getWindow().getDecorView().setFocusableInTouchMode(true);getWindow().getDecorView().requestFocus();}
+
     private TextView text(String s,int size,int color){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);return v;}
     private EditText field(String hint,boolean secret){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff526477));if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);return e;}
     private void buildUi(){
         ScrollView scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);scroll.addView(root);setContentView(scroll);
         TextView logo=text("GEE SAT",30,MINT);logo.setGravity(Gravity.CENTER);logo.setTypeface(null,1);root.addView(logo);
         TextView sub=text("PLAYLIST MANAGER",12,0xff9ba9ba);sub.setGravity(Gravity.CENTER);root.addView(sub);
+        Button device=button("DEVICE OPTION: "+(prefs.getInt("device_mode",0)==1?"TV":"MOBILE")+"  •  CHANGE");device.setTextSize(12);LinearLayout.LayoutParams dp=match(44);dp.topMargin=10;root.addView(device,dp);device.setOnClickListener(v->showDeviceOption(false));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
         type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));root.addView(type,new LinearLayout.LayoutParams(-1,52));
