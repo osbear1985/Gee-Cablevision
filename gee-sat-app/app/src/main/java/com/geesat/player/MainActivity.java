@@ -102,7 +102,7 @@ public class MainActivity extends AppCompatActivity {
                 line=line.trim();
                 if(line.startsWith("#EXTINF")){
                     int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
-                    int gi=line.indexOf("group-title=\\\"");if(gi>=0){int gs=gi+12,ge=line.indexOf('\\\"',gs);if(ge>gs)group=line.substring(gs,ge);}
+                    int gi=line.indexOf("group-title=\\\"");if(gi>=0){int gs=gi+12,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}
                 }else if(!line.isEmpty()&&!line.startsWith("#")){out.add(new Stream(title,line,group));title="Channel";}
             }
             reader.close();return out;
