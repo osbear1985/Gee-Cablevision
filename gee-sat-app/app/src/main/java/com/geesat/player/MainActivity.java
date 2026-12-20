@@ -20,11 +20,20 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserFactory;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
+    static class EpgProgram { long start,end; String title,description; EpgProgram(long s,long e,String t,String d){start=s;end=e;title=t;description=d;} }
+    public static java.util.HashMap<String,ArrayList<EpgProgram>> epgByChannel=new java.util.HashMap<>();
     public static ArrayList<String> liveChannelUrls=new ArrayList<>();
     public static ArrayList<String> liveChannelTitles=new ArrayList<>();
     private final int BG=Color.rgb(7,11,19), PANEL=Color.rgb(20,29,43), MINT=Color.rgb(57,245,197);
@@ -43,7 +52,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork,epgId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
@@ -108,6 +117,7 @@ public class MainActivity extends AppCompatActivity {
         loadXtreamSection(out,base,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,auth,"get_series_categories","get_series","Series","series");
+        String xmltv=base+"/xmltv.php?"+auth; try{loadXmltv(xmltv,out);}catch(Exception ignored){}
         return out;
     }
     private void loadXtreamSection(ArrayList<Stream> out,String base,String auth,String catAction,String listAction,String kind,String path)throws Exception{
@@ -115,7 +125,7 @@ public class MainActivity extends AppCompatActivity {
             JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));java.util.HashMap<String,String> names=new java.util.HashMap<>();
             for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);if(kind.equals("Series")){item.seriesId=id;item.server=base;item.user=currentUser;item.pass=currentPass;}out.add(item);}
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.epgId=o.optString("epg_channel_id",o.optString("epg_channel_id"));if(kind.equals("Series")){item.seriesId=id;item.server=base;item.user=currentUser;item.pass=currentPass;}out.add(item);}
         }catch(Exception ignored){}
     }
     private String currentUser,currentPass;
@@ -137,6 +147,15 @@ public class MainActivity extends AppCompatActivity {
             }
             reader.close();return out;
         }finally{c.disconnect();}
+    }
+    private long xmltvTime(String value){
+        try{String v=value.trim();String pattern=v.length()>=19?"yyyyMMddHHmmss Z":"yyyyMMddHHmmss";SimpleDateFormat f=new SimpleDateFormat(pattern,Locale.US);if(!pattern.contains("Z"))f.setTimeZone(TimeZone.getTimeZone("UTC"));return f.parse(v.substring(0,Math.min(v.length(),pattern.length()==19?19:14))).getTime();}catch(Exception e){return 0;}
+    }
+    private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{
+        String xml=get(address);XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(new StringReader(xml));
+        java.util.HashMap<String,String> channelNames=new java.util.HashMap<>();ArrayList<EpgProgram> parsed=new ArrayList<>();int event=parser.getEventType();String id=null,start=null,stop=null,title=null,desc=null,field=null;
+        while(event!=XmlPullParser.END_DOCUMENT){if(event==XmlPullParser.START_TAG){String tag=parser.getName();if(tag.equals("channel"))id=parser.getAttributeValue(null,"id");else if(tag.equals("programme")){id=parser.getAttributeValue(null,"channel");start=parser.getAttributeValue(null,"start");stop=parser.getAttributeValue(null,"stop");title="";desc="";}else if(tag.equals("title")||tag.equals("desc"))field=tag;}else if(event==XmlPullParser.TEXT&&field!=null){if(field.equals("title"))title+=parser.getText();else desc+=parser.getText();}else if(event==XmlPullParser.END_TAG){String tag=parser.getName();if(tag.equals("title")||tag.equals("desc"))field=null;else if(tag.equals("programme")){long s=xmltvTime(start),e=xmltvTime(stop);if(id!=null&&s>0&&e>s){ArrayList<EpgProgram> list=epgByChannel.get(id);if(list==null){list=new ArrayList<>();epgByChannel.put(id,list);}list.add(new EpgProgram(s,e,title,desc));}}else if(tag.equals("channel"))id=null;}event=parser.next();}
+        for(Stream st:streams)if("Live TV".equals(st.kind)&&st.epgId!=null&&!st.epgId.isEmpty()&&epgByChannel.containsKey(st.epgId))st.artwork=st.artwork;
     }
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
