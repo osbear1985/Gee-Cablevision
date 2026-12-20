@@ -25,6 +25,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
+    public static ArrayList<String> liveChannelUrls=new ArrayList<>();
+    public static ArrayList<String> liveChannelTitles=new ArrayList<>();
     private final int BG=Color.rgb(7,11,19), PANEL=Color.rgb(20,29,43), MINT=Color.rgb(57,245,197);
     private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final ArrayList<Playlist> playlists=new ArrayList<>();
@@ -171,7 +173,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);if("Live TV".equals(st.kind)){ArrayList<String> urls=new ArrayList<>(),titles=new ArrayList<>();for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){urls.add(channel.url);titles.add(channel.name);}}in.putStringArrayListExtra("channel_urls",urls);in.putStringArrayListExtra("channel_titles",titles);in.putExtra("channel_index",urls.indexOf(st.url));}reopenStreamsAfterPlayer=true;startActivity(in);}});poster.setOnClickListener(v->item.performClick());
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);if("Live TV".equals(st.kind)){liveChannelUrls.clear();liveChannelTitles.clear();for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);}}in.putExtra("channel_index",liveChannelUrls.indexOf(st.url));}reopenStreamsAfterPlayer=true;startActivity(in);}});poster.setOnClickListener(v->item.performClick());
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
