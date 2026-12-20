@@ -139,15 +139,15 @@ public class MainActivity extends AppCompatActivity {
         try{
             int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()),32768);
-            String line,title="Channel",group="Uncategorized",logo="";
+            String line,title="Channel",group="Uncategorized",logo="",epgId="",xmltvUrl="";
             while((line=reader.readLine())!=null){
                 line=line.trim();
-                if(line.startsWith("#EXTINF")){
+                if(line.startsWith("#EXTM3U")){int x=line.indexOf("x-tvg-url=\"");if(x<0)x=line.indexOf("url-tvg=\"");if(x>=0){int q=line.indexOf("\"",x)+1,z=line.indexOf("\"",q);if(z>q)xmltvUrl=line.substring(q,z);}}else if(line.startsWith("#EXTINF")){
                     int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
-                    int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}
-                }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");Stream item=new Stream(title,line,group,kind);item.artwork=logo;out.add(item);title="Channel";logo="";}
+                    int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}
+                }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;out.add(item);title="Channel";logo="";epgId="";}
             }
-            reader.close();return out;
+            reader.close();if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);}catch(Exception ignored){}return out;
         }finally{c.disconnect();}
     }
     private long xmltvTime(String value){
