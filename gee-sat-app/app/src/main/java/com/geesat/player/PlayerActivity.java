@@ -43,9 +43,15 @@ public class PlayerActivity extends AppCompatActivity {
         }else player.setMediaItem(MediaItem.fromUri(url));
         player.prepare();player.play();showScreen();
     }
+    private void detachPlayerView(){
+        if(playerView!=null && playerView.getParent() instanceof android.view.ViewGroup){
+            ((android.view.ViewGroup)playerView.getParent()).removeView(playerView);
+        }
+    }
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(10,8,10,8);return t;}
     private void showScreen(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);setContentView(root);
+        detachPlayerView();
         if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(PANEL);root.addView(top,new LinearLayout.LayoutParams(-1,180));
