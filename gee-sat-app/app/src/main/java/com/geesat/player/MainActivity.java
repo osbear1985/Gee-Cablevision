@@ -218,7 +218,8 @@ public class MainActivity extends AppCompatActivity {
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         if("Live TV".equals(st.kind)){
             ArrayList<MediaItem> queue=new ArrayList<>();int selected=0;
-            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){if(channel.url.equals(st.url))selected=queue.size();MediaMetadata metadata=new MediaMetadata.Builder().setTitle(channel.name).build();queue.add(new MediaItem.Builder().setUri(channel.url).setMediaMetadata(metadata).build());}}
+            liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();
+            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){if(channel.url.equals(st.url))selected=queue.size();liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);liveChannelGroups.add(channel.group);liveChannelEpgIds.add(channel.epgId==null?"":channel.epgId);MediaMetadata metadata=new MediaMetadata.Builder().setTitle(channel.name).build();queue.add(new MediaItem.Builder().setUri(channel.url).setMediaMetadata(metadata).build());}}
             if(!queue.isEmpty())sharedPlayer.setMediaItems(queue,selected,0);else sharedPlayer.setMediaItem(new MediaItem.Builder().setUri(st.url).setMediaMetadata(new MediaMetadata.Builder().setTitle(st.name).build()).build());
         }else playUrl(st.url,st.name);
         sharedPlayer.prepare();sharedPlayer.play();
