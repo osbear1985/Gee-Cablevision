@@ -45,6 +45,8 @@ public class MainActivity extends AppCompatActivity {
     public static ArrayList<String> liveChannelGroups=new ArrayList<>();
     public static ArrayList<String> liveChannelEpgIds=new ArrayList<>();
     public static String returnSection="Live TV";
+    public static String activeBrowseSection="Live TV";
+    public static String epgServer="",epgUsername="",epgPassword="";
     private final int BG=Color.rgb(5,10,22), PANEL=0xEE10243D, MINT=Color.rgb(20,205,255);
     private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final ArrayList<Playlist> playlists=new ArrayList<>();
@@ -62,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork,epgId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork,epgId,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
@@ -123,7 +125,7 @@ public class MainActivity extends AppCompatActivity {
         io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
-        currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");String auth="username="+enc(p.user)+"&password="+enc(p.pass);ArrayList<Stream> out=new ArrayList<>();
+        currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);ArrayList<Stream> out=new ArrayList<>();
         loadXtreamSection(out,base,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,auth,"get_series_categories","get_series","Series","series");
@@ -135,7 +137,7 @@ public class MainActivity extends AppCompatActivity {
             JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));java.util.HashMap<String,String> names=new java.util.HashMap<>();
             for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.epgId=o.optString("epg_channel_id");if(kind.equals("Series")){item.seriesId=id;item.server=base;item.user=currentUser;item.pass=currentPass;}out.add(item);}
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;if(kind.equals("Series")){item.seriesId=id;item.server=base;item.user=currentUser;item.pass=currentPass;}out.add(item);}
         }catch(Exception ignored){}
     }
     private String currentUser,currentPass;
@@ -172,7 +174,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer&&currentPlaylist!=null&&currentStreams!=null){reopenStreamsAfterPlayer=false;showStreams(currentPlaylist,currentStreams);}}
 
     @Override public void onBackPressed(){
-        if(browsingScreen){
+        if(browsingScreen && "Live TV".equals(activeBrowseSection)){
             Intent in=new Intent(this,PlayerActivity.class);
             in.putExtra("keep_existing",true);
             in.putExtra("kind","Live TV");
@@ -198,7 +200,7 @@ public class MainActivity extends AppCompatActivity {
         TextView count=text("",12,0xff9ba9ba);panel.addView(count);
         final ArrayList<Stream> filtered=new ArrayList<>();final int[] shown={0};final boolean[] ready={false};
         Runnable render=()->{
-            String kind=(String)section.getSelectedItem(),cat=(String)category.getSelectedItem(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            String kind=(String)section.getSelectedItem(),cat=(String)category.getSelectedItem(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);activeBrowseSection=kind;
             filtered.clear();java.util.LinkedHashSet<String> gs=new java.util.LinkedHashSet<>();
             ArrayList<Stream> display=kind.equals("Series")?groupM3uSeries(streams):streams; for(Stream st:display)if((kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind)))gs.add(st.group);
             ArrayList<String> options=new ArrayList<>();options.add("All categories");options.addAll(gs);
