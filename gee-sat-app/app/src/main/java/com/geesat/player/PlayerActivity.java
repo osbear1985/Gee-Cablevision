@@ -125,6 +125,6 @@ public class PlayerActivity extends AppCompatActivity {
     private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return list.isEmpty()?null:list.get(0);}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
-    @Override public void onBackPressed(){if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
+    @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
     @Override protected void onStop(){super.onStop();if(player!=null){player.release();player=null;}}
 }
