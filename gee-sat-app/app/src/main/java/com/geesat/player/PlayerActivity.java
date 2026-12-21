@@ -55,10 +55,10 @@ public class PlayerActivity extends AppCompatActivity {
         if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(PANEL);root.addView(top,new LinearLayout.LayoutParams(-1,280));
-        LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(500,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
+        LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
-        String name=currentTitle();info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
-        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));info.addView(label(program.description,13,0xffb9c9dc));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,14,MINT));}}
+        String name=currentTitle();info.setPadding(6,8,12,8);info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
+        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);TextView desc=label(program.description==null||program.description.trim().isEmpty()?"Description unavailable":program.description,14,0xffd4e2f2);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
         else info.addView(label("Program information unavailable",14,0xffb9c9dc));
         if(screen==2){
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
@@ -72,14 +72,14 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
-        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,15,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;buildGuideRows();});}
+        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;buildGuideRows();});}
     }
     private String selectedCategory=null;
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
     private void buildTimeHeader(LinearLayout timeline){
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff263f5e);
-        TextView date=label(new SimpleDateFormat("EEE, MMM d  h:mm a",Locale.getDefault()).format(new Date()),14,0xff4cbaff);header.addView(date,new LinearLayout.LayoutParams(220,-1));
-        long start=guideStart();for(int j=0;j<6;j++){TextView hour=label(time(start+j*30L*60L*1000L),14,Color.WHITE);hour.setGravity(Gravity.CENTER);hour.setBackground(makeBorder(0xff263f5e));header.addView(hour,new LinearLayout.LayoutParams(0,-1,1));}
+        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(270,-1));
+        long start=guideStart();for(int j=0;j<6;j++){TextView hour=label(time(start+j*30L*60L*1000L),12,Color.WHITE);hour.setSingleLine(true);hour.setGravity(Gravity.CENTER);hour.setPadding(2,4,2,4);hour.setBackground(makeBorder(0xff263f5e));header.addView(hour,new LinearLayout.LayoutParams(0,-1,1));}
         timeline.addView(header,new LinearLayout.LayoutParams(-1,48));
     }
     private android.graphics.drawable.Drawable makeBorder(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setStroke(1,0xff3977a8);return d;}
