@@ -139,14 +139,15 @@ public class PlayerActivity extends AppCompatActivity {
             return printable>=decoded.length()*0.85?decoded:s;
         }catch(Exception ignored){return s;}
     }
-    private void bindChannelArrowButtons(){
+    private void addChannelArrowOverlays(){
         if(!"Live TV".equals(getIntent().getStringExtra("kind")))return;
-        int previousId=getResources().getIdentifier("exo_prev","id",getPackageName());
-        int nextId=getResources().getIdentifier("exo_next","id",getPackageName());
-        View previous=previousId==0?null:playerView.findViewById(previousId);
-        View next=nextId==0?null:playerView.findViewById(nextId);
-        if(previous!=null){previous.setVisibility(View.VISIBLE);previous.setEnabled(true);previous.setAlpha(0.9f);previous.setOnClickListener(v->switchLiveChannel(-1));}
-        if(next!=null){next.setVisibility(View.VISIBLE);next.setEnabled(true);next.setAlpha(0.9f);next.setOnClickListener(v->switchLiveChannel(1));}
+        TextView previous=new TextView(this);previous.setText("❮");previous.setTextSize(30);previous.setTextColor(Color.WHITE);previous.setGravity(Gravity.CENTER);previous.setBackgroundColor(0x55000000);previous.setClickable(true);previous.setFocusable(true);
+        TextView next=new TextView(this);next.setText("❯");next.setTextSize(30);next.setTextColor(Color.WHITE);next.setGravity(Gravity.CENTER);next.setBackgroundColor(0x55000000);next.setClickable(true);next.setFocusable(true);
+        android.widget.FrameLayout.LayoutParams left=new android.widget.FrameLayout.LayoutParams(58,92,Gravity.CENTER_VERTICAL|Gravity.LEFT);left.leftMargin=10;
+        android.widget.FrameLayout.LayoutParams right=new android.widget.FrameLayout.LayoutParams(58,92,Gravity.CENTER_VERTICAL|Gravity.RIGHT);right.rightMargin=10;
+        playerView.addView(previous,left);playerView.addView(next,right);
+        previous.setOnClickListener(v->switchLiveChannel(-1));next.setOnClickListener(v->switchLiveChannel(1));
+        previous.bringToFront();next.bringToFront();
     }
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
@@ -172,7 +173,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void showScreen(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xCC071426);setContentView(root);
         detachPlayerView();
-        if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));bindChannelArrowButtons();getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
+        if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));addChannelArrowOverlays();getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xCC102746);root.addView(top,new LinearLayout.LayoutParams(-1,280));
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
