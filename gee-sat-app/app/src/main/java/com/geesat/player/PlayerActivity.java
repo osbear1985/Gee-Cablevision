@@ -130,5 +130,8 @@ public class PlayerActivity extends AppCompatActivity {
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
-    @Override protected void onStop(){super.onStop();\n        // Keep the shared player alive while the user browses other Gee Sat sections.\n        // The next PlayerActivity replaces the media item or live-channel queue.\n    }
+    @Override protected void onStop(){super.onStop();
+        // Keep the shared player alive while the user browses other Gee Sat sections.
+        // The next PlayerActivity replaces the media item or live-channel queue.
+    }
 }
