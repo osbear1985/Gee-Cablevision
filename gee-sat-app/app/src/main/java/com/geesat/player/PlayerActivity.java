@@ -36,7 +36,7 @@ public class PlayerActivity extends AppCompatActivity {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         player=new ExoPlayer.Builder(this).build();
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
-        if(urls!=null&&!urls.isEmpty()){
+        if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
             List<MediaItem> items=new ArrayList<>();
             for(int i=0;i<urls.size();i++){MediaItem.Builder mb=new MediaItem.Builder().setUri(urls.get(i));if(titles!=null&&i<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(i)).build());items.add(mb.build());}
             selectedChannel=Math.max(0,Math.min(selectedChannel,items.size()-1));player.setMediaItems(items,selectedChannel,0);
