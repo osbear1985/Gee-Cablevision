@@ -72,7 +72,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
-        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;buildGuideRows();});}
+        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;if(guideRows!=null){guideRows.removeAllViews();nextGuideIndex=0;if(guideScroll!=null)guideScroll.scrollTo(0,0);appendGuideRows(70);}});}
     }
     private String selectedCategory=null;
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
