@@ -301,11 +301,35 @@ public class MainActivity extends AppCompatActivity {
         MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();
         sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();
     }
+    private EpgProgram currentProgramForStream(Stream st){
+        if(st==null)return null;
+        ArrayList<EpgProgram> programs=null;
+        if(st.epgId!=null&&!st.epgId.trim().isEmpty())programs=epgByChannel.get(st.epgId.trim());
+        if(programs==null&&st.providerStreamId!=null&&!st.providerStreamId.trim().isEmpty())programs=epgByChannel.get(st.providerStreamId.trim());
+        if(programs==null&&st.epgId!=null&&!st.epgId.trim().isEmpty()){
+            String wanted=st.epgId.trim();
+            for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:epgByChannel.entrySet())if(entry.getKey()!=null&&entry.getKey().trim().equalsIgnoreCase(wanted)){programs=entry.getValue();break;}
+        }
+        if(programs==null||programs.isEmpty())return null;
+        long now=System.currentTimeMillis();EpgProgram upcoming=null;
+        for(EpgProgram p:programs){if(p.start<=now&&p.end>now)return p;if(p.start>now&&(upcoming==null||p.start<upcoming.start))upcoming=p;}
+        return upcoming;
+    }
     private void addStreamRow(LinearLayout list,Stream st){
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
-        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
-        TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});poster.setOnClickListener(v->item.performClick());
+        boolean live="Live TV".equals(st.kind);
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);
+        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,live?94:104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
+        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+        TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
+        if(live){
+            EpgProgram program=currentProgramForStream(st);
+            String schedule=program==null?"Guide information unavailable":((program.start<=System.currentTimeMillis()&&program.end>System.currentTimeMillis())?"NOW  ":"NEXT  ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.end))+"  •  "+program.title;
+            TextView epg=text(schedule,12,0xff83d7ef);epg.setMaxLines(2);epg.setEllipsize(android.text.TextUtils.TruncateAt.END);epg.setPadding(4,1,4,4);details.addView(epg,match(-2));
+            if(program!=null&&program.description!=null&&!program.description.trim().isEmpty()){
+                TextView desc=text(program.description,11,0xffb8c9dc);desc.setMaxLines(2);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(4,0,4,3);details.addView(desc,match(-2));
+            }
+        }
+        item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});poster.setOnClickListener(v->item.performClick());
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
