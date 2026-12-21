@@ -307,11 +307,11 @@ public class MainActivity extends AppCompatActivity {
                 if(episodes==null)throw new Exception("This series has no episode list from the provider.");
                 ArrayList<String> seasons=new ArrayList<>();java.util.Iterator<String> keys=episodes.keys();while(keys.hasNext())seasons.add(keys.next());
                 java.util.Collections.sort(seasons,(a,b)->{try{return Integer.compare(Integer.parseInt(a),Integer.parseInt(b));}catch(Exception e){return a.compareTo(b);}});
-                runOnUiThread(()->showSeriesEpisodes(series,episodes,seasons));
+                JSONObject seriesInfo=info.optJSONObject("info");if(seriesInfo==null)seriesInfo=info;final JSONObject details=seriesInfo;runOnUiThread(()->showSeriesEpisodes(series,episodes,seasons,details));
             }catch(Exception e){runOnUiThread(()->toast("Could not load episodes: "+e.getMessage()));}
         });
     }
-    private void showSeriesEpisodes(Stream series,JSONObject episodes,ArrayList<String> seasons){
+    private void showSeriesEpisodes(Stream series,JSONObject episodes,ArrayList<String> seasons,JSONObject details){
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(12,10,12,10);box.setBackgroundColor(PANEL);
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,210));
         TextView heading=text(series.name,19,Color.WHITE);heading.setTypeface(null,1);box.addView(heading);
