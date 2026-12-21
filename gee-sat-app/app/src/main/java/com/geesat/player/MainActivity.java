@@ -173,7 +173,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
-    @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer&&currentPlaylist!=null&&currentStreams!=null){reopenStreamsAfterPlayer=false;showStreams(currentPlaylist,currentStreams);}}
+    @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer){reopenStreamsAfterPlayer=false;/* Keep the existing browse view intact so Back from fullscreen playback returns to the exact movie, series, or episode screen. */}}
 
     @Override public void onBackPressed(){
         if(browsingScreen){
