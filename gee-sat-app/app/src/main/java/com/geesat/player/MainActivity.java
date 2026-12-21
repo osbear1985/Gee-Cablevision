@@ -139,7 +139,7 @@ public class MainActivity extends AppCompatActivity {
             JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));java.util.HashMap<String,String> names=new java.util.HashMap<>();
             for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;if(kind.equals("Series")){item.seriesId=id;item.server=base;item.user=currentUser;item.pass=currentPass;}out.add(item);}
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
         }catch(Exception ignored){}
     }
     private String currentUser,currentPass;
@@ -255,7 +255,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else playStream(st);});poster.setOnClickListener(v->item.performClick());
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});poster.setOnClickListener(v->item.performClick());
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
@@ -274,6 +274,23 @@ public class MainActivity extends AppCompatActivity {
             folder.episodes.add(st);
         }
         ArrayList<Stream> out=new ArrayList<>();for(Stream st:source)if(!"Series".equals(st.kind))out.add(st);out.addAll(folders.values());return out;
+    }
+    private void openMovieDetails(Stream movie){
+        if(movie.server==null||movie.server.isEmpty()){playStream(movie);return;}
+        toast("Loading movie details…");
+        io.execute(()->{
+            try{
+                String id=movie.providerStreamId==null?"":movie.providerStreamId;
+                String address=movie.server+"/player_api.php?username="+enc(movie.user)+"&password="+enc(movie.pass)+"&action=get_vod_info&vod_id="+enc(id);
+                JSONObject response=new JSONObject(get(address));
+                JSONObject info=response.optJSONObject("info");if(info==null)info=response;
+                String plot=info.optString("plot",info.optString("description","Description not provided by provider."));
+                String genre=info.optString("genre","");String released=info.optString("releasedate",info.optString("releaseDate",""));
+                String rating=info.optString("rating","");String duration=info.optString("duration","");String director=info.optString("director","");
+                String details=plot+(genre.isEmpty()?"":"\\n\\nGenre: "+genre)+(released.isEmpty()?"":"\\nRelease: "+released)+(duration.isEmpty()?"":"\\nRuntime: "+duration)+(rating.isEmpty()?"":"\\nRating: "+rating)+(director.isEmpty()?"":"\\nDirector: "+director);
+                runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());
+            }catch(Exception e){runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());}
+        });
     }
     private void openSeries(Stream series){
         if(series.episodes!=null){
