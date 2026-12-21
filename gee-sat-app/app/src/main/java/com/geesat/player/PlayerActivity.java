@@ -54,15 +54,15 @@ public class PlayerActivity extends AppCompatActivity {
         detachPlayerView();
         if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(PANEL);root.addView(top,new LinearLayout.LayoutParams(-1,180));
-        LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(300,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(PANEL);root.addView(top,new LinearLayout.LayoutParams(-1,220));
+        LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(380,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
         String name=currentTitle();info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
-        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));info.addView(label(program.description,13,0xffb9c9dc));}
+        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));info.addView(label(program.description,13,0xffb9c9dc));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,14,MINT));}}
         else info.addView(label("Program information unavailable",14,0xffb9c9dc));
         if(screen==2){
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-            categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0xff102b4b);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(230,-1));buildCategories();
+            categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0xff102b4b);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(300,-1));buildCategories();
             ScrollView scroll=new ScrollView(this);guideRows=new LinearLayout(this);guideRows.setOrientation(LinearLayout.VERTICAL);scroll.addView(guideRows);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));buildGuideRows();
             Button manage=new Button(this);manage.setText("MANAGE CATEGORIES");manage.setOnClickListener(v->manageCategories());root.addView(manage,new LinearLayout.LayoutParams(-1,48));
         }else{
@@ -72,7 +72,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
-        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,15,Color.WHITE);categoryRail.addView(t);t.setOnClickListener(v->{selectedCategory=g;buildGuideRows();});}
+        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,15,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(280);categoryRail.addView(t,new LinearLayout.LayoutParams(-1,48));t.setOnClickListener(v->{selectedCategory=g;buildGuideRows();});}
     }
     private String selectedCategory=null;
     private void buildGuideRows(){
@@ -82,8 +82,9 @@ public class PlayerActivity extends AppCompatActivity {
             final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackgroundColor(i==selectedChannel?0xff174f85:PANEL);guideRows.addView(row,new LinearLayout.LayoutParams(-1,72));
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
             TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),15,Color.WHITE);row.addView(ch,new LinearLayout.LayoutParams(220,-2));
-            String epg=i<epgIds.size()?epgIds.get(i):"";MainActivity.EpgProgram p=programFor(epg);
-            TextView show=label(p==null?"No guide data":time(p.start)+"  "+p.title,14,0xffd5e8ff);row.addView(show,new LinearLayout.LayoutParams(0,-2,1));
+            String epg=epgIds!=null&&i<epgIds.size()?epgIds.get(i):"";MainActivity.EpgProgram p=programFor(epg);MainActivity.EpgProgram next=p==null?null:nextProgram(p);
+            String schedule=p==null?"No guide data":time(p.start)+"–"+time(p.end)+"  "+p.title+(next==null?"":"    NEXT "+time(next.start)+"–"+time(next.end)+"  "+next.title);
+            TextView show=label(schedule,14,0xffd5e8ff);show.setSingleLine(true);show.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(show,new LinearLayout.LayoutParams(0,-2,1));
             row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();buildGuideRows();});
         }
     }
@@ -94,7 +95,8 @@ public class PlayerActivity extends AppCompatActivity {
         for(String g:unique){CheckBox cb=new CheckBox(this);cb.setText(g);cb.setTextColor(Color.WHITE);cb.setChecked(isEnabled(g));items.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(g,checked).apply());}
         new android.app.AlertDialog.Builder(this).setTitle("Show or hide categories").setView(box).setPositiveButton("Done",(d,w)->{selectedCategory=null;showScreen();}).show();
     }
-    private MainActivity.EpgProgram currentProgram(){String id=selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";return programFor(id);}
+    private MainActivity.EpgProgram currentProgram(){String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";return programFor(id);}
+    private MainActivity.EpgProgram nextProgram(MainActivity.EpgProgram current){if(current==null||epgIds==null||selectedChannel>=epgIds.size())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(epgIds.get(selectedChannel));if(list==null)return null;MainActivity.EpgProgram best=null;for(MainActivity.EpgProgram p:list)if(p.start>=current.end&&(best==null||p.start<best.start))best=p;return best;}
     private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return list.isEmpty()?null:list.get(0);}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
