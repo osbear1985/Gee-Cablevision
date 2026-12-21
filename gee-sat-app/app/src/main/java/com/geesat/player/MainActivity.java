@@ -264,11 +264,19 @@ public class MainActivity extends AppCompatActivity {
         browseEpgSummary.setVisibility(View.VISIBLE);
         String url="";
         if(sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null)url=sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString();
+        String channel="Live TV",epgId="",streamId="";
         int index=liveChannelUrls.indexOf(url);
-        if(index<0){browseEpgSummary.setText("Select a Live TV channel to see what's playing now.");return;}
-        String channel=index<liveChannelTitles.size()?liveChannelTitles.get(index):"Live TV";
-        String epgId=index<liveChannelEpgIds.size()?liveChannelEpgIds.get(index):"";
-        String streamId=index<liveProviderStreamIds.size()?liveProviderStreamIds.get(index):"";
+        if(index>=0){
+            if(index<liveChannelTitles.size())channel=liveChannelTitles.get(index);
+            if(index<liveChannelEpgIds.size())epgId=liveChannelEpgIds.get(index);
+            if(index<liveProviderStreamIds.size())streamId=liveProviderStreamIds.get(index);
+        }
+        if((epgId.isEmpty()&&streamId.isEmpty())&&currentStreams!=null){
+            for(Stream st:currentStreams)if("Live TV".equals(st.kind)&&st.url.equals(url)){
+                channel=st.name;epgId=st.epgId==null?"":st.epgId;streamId=st.providerStreamId==null?"":st.providerStreamId;break;
+            }
+        }
+        if(url.isEmpty()){browseEpgSummary.setText("Select a Live TV channel to see what's playing now.");return;}
         ArrayList<EpgProgram> programs=epgId.isEmpty()?null:epgByChannel.get(epgId);
         if(programs==null&&!streamId.isEmpty())programs=epgByChannel.get(streamId);
         long now=System.currentTimeMillis();
