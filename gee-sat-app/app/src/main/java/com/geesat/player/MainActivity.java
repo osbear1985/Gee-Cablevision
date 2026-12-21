@@ -38,6 +38,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends AppCompatActivity {
     public static ExoPlayer sharedPlayer;
     private PlayerView browsePlayerView;
+    private LinearLayout browsePanel;
+    private int browsePreviewHeight=280;
     private TextView browseEpgSummary;
     static class EpgProgram { long start,end; String title,description; EpgProgram(long s,long e,String t,String d){start=s;end=e;title=t;description=d;} }
     public static java.util.HashMap<String,ArrayList<EpgProgram>> epgByChannel=new java.util.HashMap<>();
@@ -177,7 +179,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onResume(){
         super.onResume();
         if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
-        if(browsingScreen&&browsePlayerView!=null){browsePlayerView.setPlayer(sharedPlayer);browsePlayerView.requestLayout();updateBrowseEpgSummary();}
+        if(browsingScreen&&browsePanel!=null){refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
     }
 
     @Override public void onBackPressed(){
@@ -214,10 +216,10 @@ public class MainActivity extends AppCompatActivity {
     private void showStreams(Playlist p,ArrayList<Stream> streams){
         currentPlaylist=p;currentStreams=streams;
         if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);
+        LinearLayout panel=new LinearLayout(this);browsePanel=panel;panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);browsePreviewHeight=getResources().getConfiguration().smallestScreenWidthDp>=600?380:280;
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);
         browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);
-        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,getResources().getConfiguration().smallestScreenWidthDp>=600?380:280));
+        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,browsePreviewHeight));
         browseEpgSummary=text("Select a Live TV channel to see what is playing now.",13,0xffc9d9eb);browseEpgSummary.setPadding(8,5,8,8);panel.addView(browseEpgSummary,match(-2));
         TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
         String[] kinds={"Live TV","Movies","Series","Favorites"};Spinner section=new Spinner(this);section.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));panel.addView(section,match(48));
@@ -242,6 +244,19 @@ public class MainActivity extends AppCompatActivity {
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();browsingScreen=true;setContentView(panel);
+    }
+    private void refreshBrowsePreview(){
+        if(browsePanel==null||sharedPlayer==null)return;
+        if(browsePlayerView!=null){
+            browsePlayerView.setPlayer(null);
+            if(browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);
+        }
+        browsePlayerView=new PlayerView(this);
+        browsePlayerView.setUseController(true);
+        browsePlayerView.setBackgroundColor(Color.BLACK);
+        browsePlayerView.setPlayer(sharedPlayer);
+        browsePanel.addView(browsePlayerView,0,new LinearLayout.LayoutParams(-1,browsePreviewHeight));
+        browsePlayerView.requestLayout();
     }
     private void updateBrowseEpgSummary(){
         if(browseEpgSummary==null)return;
