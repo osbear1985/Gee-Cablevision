@@ -64,7 +64,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void loadProviderEpgFallback(){
         if(epgFallbackStarted||MainActivity.epgServer==null||MainActivity.epgServer.isEmpty()||MainActivity.epgUsername==null||MainActivity.epgUsername.isEmpty()||urls==null)return;
         epgFallbackStarted=true;
-        final int count=Math.min(urls.size(),60);
+        final int count=Math.min(urls.size(),120);
         for(int i=0;i<count;i++){
             final int index=i;
             epgExecutor.execute(()->{
@@ -72,15 +72,52 @@ public class PlayerActivity extends AppCompatActivity {
                     String streamId=MainActivity.liveProviderStreamIds!=null&&index<MainActivity.liveProviderStreamIds.size()?MainActivity.liveProviderStreamIds.get(index):"";
                     String epgId=epgIds!=null&&index<epgIds.size()?epgIds.get(index):"";
                     if(streamId==null||streamId.isEmpty())return;
-                    String query="username="+URLEncoder.encode(MainActivity.epgUsername,"UTF-8")+"&password="+URLEncoder.encode(MainActivity.epgPassword,"UTF-8")+"&action=get_short_epg&stream_id="+URLEncoder.encode(streamId,"UTF-8")+"&limit=12";
-                    URL endpoint=new URL(MainActivity.epgServer+"/player_api.php?"+query);
-                    HttpURLConnection c=(HttpURLConnection)endpoint.openConnection();c.setConnectTimeout(7000);c.setReadTimeout(9000);c.setRequestProperty("User-Agent","GeeSat/1.0");
-                    StringBuilder body=new StringBuilder();try{int code=c.getResponseCode();if(code<200||code>=300)return;BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}finally{c.disconnect();}
-                    JSONObject root=new JSONObject(body.toString());JSONArray programs=root.optJSONArray("epg_list");if(programs==null)programs=root.optJSONArray("data");if(programs==null)return;
                     ArrayList<MainActivity.EpgProgram> parsed=new ArrayList<>();
-                    for(int n=0;n<programs.length();n++){JSONObject o=programs.optJSONObject(n);if(o==null)continue;long start=epoch(o,"start_timestamp","start");long end=epoch(o,"stop_timestamp","end");String title=o.optString("title","");String description=o.optString("description","");if(start>0&&end>start&&!title.isEmpty())parsed.add(new MainActivity.EpgProgram(start,end,title,description));}
-                    if(!parsed.isEmpty()){String key=(epgId==null||epgId.isEmpty())?streamId:epgId;MainActivity.epgByChannel.put(key,parsed);if(!key.equals(streamId))MainActivity.epgByChannel.put(streamId,parsed);}
-                    runOnUiThread(()->{if(!isFinishing()&&screen!=0)showScreen();});
+                    String auth="username="+URLEncoder.encode(MainActivity.epgUsername,"UTF-8")+"&password="+URLEncoder.encode(MainActivity.epgPassword,"UTF-8");
+                    String[] actions={"get_short_epg&limit=24","get_simple_data_table"};
+                    for(String action:actions){
+                        if(!parsed.isEmpty())break;
+                        String address=MainActivity.epgServer+"/player_api.php?"+auth+"&action="+action+"&stream_id="+URLEncoder.encode(streamId,"UTF-8");
+                        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
+                        c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","GeeSat/1.0");
+                        StringBuilder body=new StringBuilder();
+                        try{
+                            int code=c.getResponseCode();
+                            if(code<200||code>=300)continue;
+                            BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()));
+                            String line;while((line=reader.readLine())!=null)body.append(line);
+                            reader.close();
+                        }finally{c.disconnect();}
+                        if(body.length()==0)continue;
+                        JSONArray programs=null;
+                        try{
+                            Object response=new org.json.JSONTokener(body.toString()).nextValue();
+                            if(response instanceof JSONArray)programs=(JSONArray)response;
+                            else if(response instanceof JSONObject){
+                                JSONObject obj=(JSONObject)response;
+                                programs=obj.optJSONArray("epg_list");
+                                if(programs==null)programs=obj.optJSONArray("data");
+                                if(programs==null)programs=obj.optJSONArray("epg_listings");
+                            }
+                        }catch(Exception ignored){}
+                        if(programs==null)continue;
+                        for(int n=0;n<programs.length();n++){
+                            JSONObject o=programs.optJSONObject(n);if(o==null)continue;
+                            long start=epoch(o,"start_timestamp","start");
+                            long end=epoch(o,"stop_timestamp","end");
+                            if(end<=start)end=epoch(o,"end_timestamp","stop");
+                            String title=o.optString("title",o.optString("name",""));
+                            String description=o.optString("description",o.optString("desc",""));
+                            if(start>0&&end>start&&!title.trim().isEmpty())parsed.add(new MainActivity.EpgProgram(start,end,title,description));
+                        }
+                    }
+                    if(!parsed.isEmpty()){
+                        java.util.Collections.sort(parsed,(x,y)->Long.compare(x.start,y.start));
+                        String key=(epgId==null||epgId.isEmpty())?streamId:epgId;
+                        MainActivity.epgByChannel.put(key,parsed);
+                        MainActivity.epgByChannel.put(streamId,parsed);
+                        runOnUiThread(()->{if(!isFinishing()&&screen!=0)showScreen();});
+                    }
                 }catch(Exception ignored){}
             });
         }
