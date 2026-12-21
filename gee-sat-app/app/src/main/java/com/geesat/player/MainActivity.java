@@ -55,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
     private Playlist currentPlaylist;
     private ArrayList<Stream> currentStreams;
     private boolean reopenStreamsAfterPlayer=false;
+    private boolean browsingScreen=false;
 
     static class Playlist {
         String name,type,server,user,pass;
@@ -170,6 +171,18 @@ public class MainActivity extends AppCompatActivity {
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
     @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer&&currentPlaylist!=null&&currentStreams!=null){reopenStreamsAfterPlayer=false;showStreams(currentPlaylist,currentStreams);}}
 
+    @Override public void onBackPressed(){
+        if(browsingScreen){
+            Intent in=new Intent(this,PlayerActivity.class);
+            in.putExtra("keep_existing",true);
+            in.putExtra("kind","Live TV");
+            in.putExtra("url",sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null?sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString():"");
+            reopenStreamsAfterPlayer=true;
+            startActivity(in);
+            return;
+        }
+        super.onBackPressed();
+    }
     private void showStreams(Playlist p,ArrayList<Stream> streams){
         currentPlaylist=p;currentStreams=streams;
         if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
@@ -199,7 +212,7 @@ public class MainActivity extends AppCompatActivity {
         category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){if(ready[0])render.run();}});
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
-        render.run();new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
+        render.run();browsingScreen=true;setContentView(panel);
     }
     private void playStream(Stream st){
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
