@@ -287,7 +287,7 @@ public class MainActivity extends AppCompatActivity {
                 String plot=info.optString("plot",info.optString("description","Description not provided by provider."));
                 String genre=info.optString("genre","");String released=info.optString("releasedate",info.optString("releaseDate",""));
                 String rating=info.optString("rating","");String duration=info.optString("duration","");String director=info.optString("director","");
-                String details=plot+(genre.isEmpty()?"":"\\n\\nGenre: "+genre)+(released.isEmpty()?"":"\\nRelease: "+released)+(duration.isEmpty()?"":"\\nRuntime: "+duration)+(rating.isEmpty()?"":"\\nRating: "+rating)+(director.isEmpty()?"":"\\nDirector: "+director);
+                String details=plot+(genre.isEmpty()?"":"\n\nGenre: "+genre)+(released.isEmpty()?"":"\nRelease: "+released)+(duration.isEmpty()?"":"\nRuntime: "+duration)+(rating.isEmpty()?"":"\nRating: "+rating)+(director.isEmpty()?"":"\nDirector: "+director);
                 runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());
             }catch(Exception e){runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());}
         });
