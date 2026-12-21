@@ -257,7 +257,7 @@ public class MainActivity extends AppCompatActivity {
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
             ScrollView sc=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);sc.addView(rows);box.addView(sc);
             for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);rows.addView(item);item.setOnClickListener(v->playUrl(ep.url,ep.name));}
-            new AlertDialog.Builder(this).setTitle(series.name).setView(box).setPositiveButton("Close",null).show();return;
+            if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,0,new LinearLayout.LayoutParams(-1,210));browsingScreen=true;setContentView(box);return;
         }
         toast("Loading "+series.name+"…");
         io.execute(()->{
@@ -273,6 +273,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showSeriesEpisodes(Stream series,JSONObject episodes,ArrayList<String> seasons){
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(12,10,12,10);box.setBackgroundColor(PANEL);
+        if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,210));
         TextView heading=text(series.name,19,Color.WHITE);heading.setTypeface(null,1);box.addView(heading);
         Spinner season=new Spinner(this);season.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,seasons));box.addView(season,match(48));
         ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -283,7 +284,7 @@ public class MainActivity extends AppCompatActivity {
             }
         };
         season.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){render.run();}});
-        render.run();new AlertDialog.Builder(this).setView(box).setPositiveButton("Close",null).show();
+        render.run();browsingScreen=true;setContentView(box);
     }
     private String safeEncode(String s){try{return enc(s);}catch(Exception e){return s;}}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
