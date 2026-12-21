@@ -17,6 +17,7 @@ import java.util.Date;
 import java.util.Locale;
 
 public class PlayerActivity extends AppCompatActivity {
+    private static ExoPlayer sharedPlayer;
     private ExoPlayer player;
     private PlayerView playerView;
     private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
@@ -34,7 +35,8 @@ public class PlayerActivity extends AppCompatActivity {
         selectedChannel=getIntent().getIntExtra("channel_index",0);
         prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        player=new ExoPlayer.Builder(this).build();
+        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
+        player=sharedPlayer;
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
             List<MediaItem> items=new ArrayList<>();
@@ -128,5 +130,5 @@ public class PlayerActivity extends AppCompatActivity {
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
-    @Override protected void onStop(){super.onStop();if(player!=null){player.release();player=null;}}
+    @Override protected void onStop(){super.onStop();\n        // Keep the shared player alive while the user browses other Gee Sat sections.\n        // The next PlayerActivity replaces the media item or live-channel queue.\n    }
 }
