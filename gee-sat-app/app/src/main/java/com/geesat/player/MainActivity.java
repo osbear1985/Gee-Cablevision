@@ -37,7 +37,8 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     public static ExoPlayer sharedPlayer;
-    private PlayerView browsePlayerView;\n    private TextView browseEpgSummary;
+    private PlayerView browsePlayerView;
+    private TextView browseEpgSummary;
     static class EpgProgram { long start,end; String title,description; EpgProgram(long s,long e,String t,String d){start=s;end=e;title=t;description=d;} }
     public static java.util.HashMap<String,ArrayList<EpgProgram>> epgByChannel=new java.util.HashMap<>();
     public static ArrayList<String> liveChannelUrls=new ArrayList<>();
@@ -216,7 +217,8 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);
         browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);
-        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,getResources().getConfiguration().smallestScreenWidthDp>=600?380:280));\n        browseEpgSummary=text("Select a Live TV channel to see what is playing now.",13,0xffc9d9eb);browseEpgSummary.setPadding(8,5,8,8);panel.addView(browseEpgSummary,match(-2));
+        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,getResources().getConfiguration().smallestScreenWidthDp>=600?380:280));
+        browseEpgSummary=text("Select a Live TV channel to see what is playing now.",13,0xffc9d9eb);browseEpgSummary.setPadding(8,5,8,8);panel.addView(browseEpgSummary,match(-2));
         TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
         String[] kinds={"Live TV","Movies","Series","Favorites"};Spinner section=new Spinner(this);section.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));panel.addView(section,match(48));
         EditText search=field("Search channels, movies or series",false);panel.addView(search,match(48));
