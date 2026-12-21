@@ -175,13 +175,18 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer&&currentPlaylist!=null&&currentStreams!=null){reopenStreamsAfterPlayer=false;showStreams(currentPlaylist,currentStreams);}}
 
     @Override public void onBackPressed(){
-        if(browsingScreen && "Live TV".equals(activeBrowseSection)){
-            Intent in=new Intent(this,PlayerActivity.class);
-            in.putExtra("keep_existing",true);
-            in.putExtra("kind","Live TV");
-            in.putExtra("url",sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null?sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString():"");
-            reopenStreamsAfterPlayer=true;
-            startActivity(in);
+        if(browsingScreen){
+            if("Live TV".equals(activeBrowseSection)){
+                Intent in=new Intent(this,PlayerActivity.class);
+                in.putExtra("keep_existing",true);
+                in.putExtra("kind","Live TV");
+                in.putExtra("url",sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null?sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString():"");
+                reopenStreamsAfterPlayer=true;
+                startActivity(in);
+            }else{
+                browsingScreen=false;
+                setContentView(root);
+            }
             return;
         }
         super.onBackPressed();
