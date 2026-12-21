@@ -52,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final ArrayList<Playlist> playlists=new ArrayList<>();
     private LinearLayout root, savedBox;
+    private ScrollView playlistManagerView;
     private EditText name, server, username, password;
     private Spinner type;
     private SharedPreferences prefs;
@@ -79,7 +80,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView text(String s,int size,int color){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);return v;}
     private EditText field(String hint,boolean secret){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff526477));if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);return e;}
     private void buildUi(){
-        ScrollView scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);scroll.addView(root);setContentView(scroll);
+        playlistManagerView=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);playlistManagerView.addView(root);setContentView(playlistManagerView);
         TextView logo=text("GEE SAT",30,MINT);logo.setGravity(Gravity.CENTER);logo.setTypeface(null,1);logo.setShadowLayer(12,0,0,0xff087dff);root.addView(logo);
         TextView sub=text("PLAYLIST MANAGER",12,0xff9ba9ba);sub.setGravity(Gravity.CENTER);root.addView(sub);
         Button device=button("DEVICE OPTION: "+(prefs.getInt("device_mode",0)==1?"TV":"MOBILE")+"  •  CHANGE");device.setTextSize(12);LinearLayout.LayoutParams dp=match(44);dp.topMargin=10;root.addView(device,dp);device.setOnClickListener(v->showDeviceOption(false));
@@ -185,7 +186,7 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(in);
             }else{
                 browsingScreen=false;
-                setContentView(root);
+                setContentView(playlistManagerView);
             }
             return;
         }
