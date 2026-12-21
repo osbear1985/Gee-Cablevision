@@ -4,6 +4,8 @@ import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.widget.*;
 import android.content.SharedPreferences;
 import androidx.appcompat.app.AppCompatActivity;
@@ -29,6 +31,7 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean fromBrowse=false;
     private ExoPlayer player;
     private PlayerView playerView;
+    private GestureDetector channelGestureDetector;
     private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
     private int screen=0;
     private int selectedChannel=0;
@@ -50,6 +53,17 @@ public class PlayerActivity extends AppCompatActivity {
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         player=MainActivity.sharedPlayer;
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
+        channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
+            @Override public boolean onDown(MotionEvent event){return true;}
+            @Override public boolean onFling(MotionEvent start,MotionEvent end,float velocityX,float velocityY){
+                float dx=end.getX()-start.getX(),dy=end.getY()-start.getY();
+                if(Math.abs(dx)>90&&Math.abs(dx)>Math.abs(dy)*1.25f&&"Live TV".equals(getIntent().getStringExtra("kind"))){
+                    switchLiveChannel(dx<0?1:-1);return true;
+                }
+                return false;
+            }
+        });
+        playerView.setOnTouchListener((v,event)->{channelGestureDetector.onTouchEvent(event);return false;});
         if(!fromBrowse){
             if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
                 selectedChannel=Math.max(0,Math.min(selectedChannel,urls.size()-1));
@@ -108,8 +122,8 @@ public class PlayerActivity extends AppCompatActivity {
                             long start=epoch(o,"start_timestamp","start");
                             long end=epoch(o,"stop_timestamp","end");
                             if(end<=start)end=epoch(o,"end_timestamp","stop");
-                            String title=o.optString("title",o.optString("name",""));
-                            String description=o.optString("description",o.optString("desc",""));
+                            String title=decodeProviderText(o.optString("title",o.optString("name","")));
+                            String description=decodeProviderText(o.optString("description",o.optString("desc","")));
                             if(start>0&&end>start&&!title.trim().isEmpty())parsed.add(new MainActivity.EpgProgram(start,end,title,description));
                         }
                     }
@@ -123,6 +137,28 @@ public class PlayerActivity extends AppCompatActivity {
                 }catch(Exception ignored){}
             });
         }
+    }
+    private String decodeProviderText(String value){
+        if(value==null)return "";
+        String s=value.trim();
+        if(s.length()<8||s.length()%4!=0||!s.matches("[A-Za-z0-9+/]+={0,2}"))return s;
+        try{
+            byte[] bytes=android.util.Base64.decode(s,android.util.Base64.DEFAULT);
+            String decoded=new String(bytes,java.nio.charset.StandardCharsets.UTF_8).trim();
+            if(decoded.isEmpty())return s;
+            int printable=0;for(int i=0;i<decoded.length();i++){char ch=decoded.charAt(i);if(!Character.isISOControl(ch)||Character.isWhitespace(ch))printable++;}
+            return printable>=decoded.length()*0.85?decoded:s;
+        }catch(Exception ignored){return s;}
+    }
+    private void switchLiveChannel(int direction){
+        if(urls==null||urls.isEmpty())return;
+        int next=(selectedChannel+direction+urls.size())%urls.size();
+        selectedChannel=next;
+        String channelUrl=urls.get(next);
+        MediaItem.Builder mb=new MediaItem.Builder().setUri(channelUrl);
+        if(titles!=null&&next<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(next)).build());
+        player.setMediaItem(mb.build());player.prepare();player.play();
+        if(screen!=0)showScreen();
     }
     private long epoch(JSONObject o,String primary,String fallback){
         Object value=o.opt(primary);if(value==null||value==JSONObject.NULL)value=o.opt(fallback);if(value==null||value==JSONObject.NULL)return 0;
