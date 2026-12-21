@@ -39,7 +39,7 @@ public class MainActivity extends AppCompatActivity {
     public static ArrayList<String> liveChannelGroups=new ArrayList<>();
     public static ArrayList<String> liveChannelEpgIds=new ArrayList<>();
     public static String returnSection="Live TV";
-    private final int BG=Color.rgb(7,11,19), PANEL=Color.rgb(20,29,43), MINT=Color.rgb(57,245,197);
+    private final int BG=Color.rgb(5,10,22), PANEL=0xEE10243D, MINT=Color.rgb(20,205,255);
     private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final ArrayList<Playlist> playlists=new ArrayList<>();
     private LinearLayout root, savedBox;
@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
     private EditText field(String hint,boolean secret){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff526477));if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);return e;}
     private void buildUi(){
         ScrollView scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);scroll.addView(root);setContentView(scroll);
-        TextView logo=text("GEE SAT",30,MINT);logo.setGravity(Gravity.CENTER);logo.setTypeface(null,1);root.addView(logo);
+        TextView logo=text("GEE SAT",30,MINT);logo.setGravity(Gravity.CENTER);logo.setTypeface(null,1);logo.setShadowLayer(12,0,0,0xff087dff);root.addView(logo);
         TextView sub=text("PLAYLIST MANAGER",12,0xff9ba9ba);sub.setGravity(Gravity.CENTER);root.addView(sub);
         Button device=button("DEVICE OPTION: "+(prefs.getInt("device_mode",0)==1?"TV":"MOBILE")+"  •  CHANGE");device.setTextSize(12);LinearLayout.LayoutParams dp=match(44);dp.topMargin=10;root.addView(device,dp);device.setOnClickListener(v->showDeviceOption(false));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
@@ -102,7 +102,7 @@ public class MainActivity extends AppCompatActivity {
         if(playlists.isEmpty()){TextView empty=text("No playlists added yet.",14,0xff9ba9ba);savedBox.addView(empty);return;}
         for(int i=0;i<playlists.size();i++){
             final int index=i; Playlist p=playlists.get(i);
-            LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(12,8,12,8); card.setBackgroundColor(PANEL);
+            LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(12,8,12,8); card.setBackgroundColor(0xE6122C4A);
             LinearLayout.LayoutParams cp=match(-2); cp.topMargin=8; savedBox.addView(card,cp);
             TextView label=text(p.name+"\n"+(p.type.startsWith("Xtream")?"Xtream Codes":"M3U playlist"),15,Color.WHITE); label.setTypeface(null,1); card.addView(label,match(-2));
             LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.CENTER_VERTICAL); card.addView(actions,match(48));
@@ -167,7 +167,7 @@ public class MainActivity extends AppCompatActivity {
     private void showStreams(Playlist p,ArrayList<Stream> streams){
         currentPlaylist=p;currentStreams=streams;
         if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(PANEL);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);
         TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
         String[] kinds={"Live TV","Movies","Series","Favorites"};Spinner section=new Spinner(this);section.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));panel.addView(section,match(48));
         EditText search=field("Search channels, movies or series",false);panel.addView(search,match(48));
@@ -196,7 +196,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);in.putExtra("kind",st.kind);if("Live TV".equals(st.kind)){liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);liveChannelGroups.add(channel.group);liveChannelEpgIds.add(channel.epgId==null?"":channel.epgId);}}in.putExtra("channel_index",liveChannelUrls.indexOf(st.url));}reopenStreamsAfterPlayer=true;startActivity(in);}});poster.setOnClickListener(v->item.performClick());
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);in.putExtra("kind",st.kind);if("Live TV".equals(st.kind)){liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);liveChannelGroups.add(channel.group);liveChannelEpgIds.add(channel.epgId==null?"":channel.epgId);}}in.putExtra("channel_index",liveChannelUrls.indexOf(st.url));}else{liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();}reopenStreamsAfterPlayer=true;startActivity(in);}});poster.setOnClickListener(v->item.performClick());
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
