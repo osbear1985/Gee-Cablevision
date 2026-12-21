@@ -13,6 +13,10 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedReader;
@@ -32,6 +36,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
+    public static ExoPlayer sharedPlayer;
+    private PlayerView browsePlayerView;
     static class EpgProgram { long start,end; String title,description; EpgProgram(long s,long e,String t,String d){start=s;end=e;title=t;description=d;} }
     public static java.util.HashMap<String,ArrayList<EpgProgram>> epgByChannel=new java.util.HashMap<>();
     public static ArrayList<String> liveChannelUrls=new ArrayList<>();
@@ -57,7 +63,7 @@ public class MainActivity extends AppCompatActivity {
     }
     static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork,epgId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
         String[] modes={"Mobile","TV"};
         int detected=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION==((getResources().getConfiguration().uiMode)&android.content.res.Configuration.UI_MODE_TYPE_MASK)?1:0;
@@ -192,11 +198,11 @@ public class MainActivity extends AppCompatActivity {
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
     }
-    private void addStreamRow(LinearLayout list,Stream st){
+    private void playStream(Stream st){\n        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();\n        if("Live TV".equals(st.kind)){\n            ArrayList<MediaItem> queue=new ArrayList<>();int selected=0;\n            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){if(channel.url.equals(st.url))selected=queue.size();MediaMetadata metadata=new MediaMetadata.Builder().setTitle(channel.name).build();queue.add(new MediaItem.Builder().setUri(channel.url).setMediaMetadata(metadata).build());}}\n            if(!queue.isEmpty())sharedPlayer.setMediaItems(queue,selected,0);else sharedPlayer.setMediaItem(new MediaItem.Builder().setUri(st.url).setMediaMetadata(new MediaMetadata.Builder().setTitle(st.name).build()).build());\n        }else playUrl(st.url,st.name);\n        sharedPlayer.prepare();sharedPlayer.play();\n    }\n    private void playUrl(String url,String title){\n        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();\n        MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();\n        sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();\n    }\n    private void addStreamRow(LinearLayout list,Stream st){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",st.url);in.putExtra("title",st.name);in.putExtra("kind",st.kind);if("Live TV".equals(st.kind)){liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);liveChannelGroups.add(channel.group);liveChannelEpgIds.add(channel.epgId==null?"":channel.epgId);}}in.putExtra("channel_index",liveChannelUrls.indexOf(st.url));}else{liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();}reopenStreamsAfterPlayer=true;startActivity(in);}});poster.setOnClickListener(v->item.performClick());
+        item.setPadding(4,12,4,12);item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else playStream(st);});poster.setOnClickListener(v->item.performClick());
         Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
@@ -220,7 +226,7 @@ public class MainActivity extends AppCompatActivity {
         if(series.episodes!=null){
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
             ScrollView sc=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);sc.addView(rows);box.addView(sc);
-            for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);rows.addView(item);item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",ep.url);in.putExtra("title",ep.name);reopenStreamsAfterPlayer=true;startActivity(in);});}
+            for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);rows.addView(item);item.setOnClickListener(v->playUrl(ep.url,ep.name));}
             new AlertDialog.Builder(this).setTitle(series.name).setView(box).setPositiveButton("Close",null).show();return;
         }
         toast("Loading "+series.name+"…");
@@ -243,7 +249,7 @@ public class MainActivity extends AppCompatActivity {
         Runnable render=()->{
             rows.removeAllViews();String key=(String)season.getSelectedItem();JSONArray list=episodes.optJSONArray(key);if(list==null)return;
             for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=series.server+"/series/"+safeEncode(series.user)+"/"+safeEncode(series.pass)+"/"+id+"."+ext;
-                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);rows.addView(item,match(-2));item.setOnClickListener(v->{Intent in=new Intent(this,PlayerActivity.class);in.putExtra("url",url);in.putExtra("title",series.name+" — "+label);startActivity(in);});
+                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
             }
         };
         season.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){render.run();}});
