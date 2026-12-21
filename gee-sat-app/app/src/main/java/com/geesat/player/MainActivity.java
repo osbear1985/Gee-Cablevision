@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     public static ExoPlayer sharedPlayer;
-    private PlayerView browsePlayerView;
+    private PlayerView browsePlayerView;\n    private TextView browseEpgSummary;
     static class EpgProgram { long start,end; String title,description; EpgProgram(long s,long e,String t,String d){start=s;end=e;title=t;description=d;} }
     public static java.util.HashMap<String,ArrayList<EpgProgram>> epgByChannel=new java.util.HashMap<>();
     public static ArrayList<String> liveChannelUrls=new ArrayList<>();
@@ -173,7 +173,11 @@ public class MainActivity extends AppCompatActivity {
     }
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
-    @Override protected void onResume(){super.onResume();if(reopenStreamsAfterPlayer){reopenStreamsAfterPlayer=false;/* Keep the existing browse view intact so Back from fullscreen playback returns to the exact movie, series, or episode screen. */}}
+    @Override protected void onResume(){
+        super.onResume();
+        if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
+        if(browsingScreen&&browsePlayerView!=null){browsePlayerView.setPlayer(sharedPlayer);browsePlayerView.requestLayout();updateBrowseEpgSummary();}
+    }
 
     @Override public void onBackPressed(){
         if(browsingScreen){
@@ -212,7 +216,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);
         browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);
-        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,getResources().getConfiguration().smallestScreenWidthDp>=600?300:210));
+        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,getResources().getConfiguration().smallestScreenWidthDp>=600?380:280));\n        browseEpgSummary=text("Select a Live TV channel to see what is playing now.",13,0xffc9d9eb);browseEpgSummary.setPadding(8,5,8,8);panel.addView(browseEpgSummary,match(-2));
         TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
         String[] kinds={"Live TV","Movies","Series","Favorites"};Spinner section=new Spinner(this);section.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));panel.addView(section,match(48));
         EditText search=field("Search channels, movies or series",false);panel.addView(search,match(48));
@@ -221,7 +225,7 @@ public class MainActivity extends AppCompatActivity {
         TextView count=text("",12,0xff9ba9ba);panel.addView(count);
         final ArrayList<Stream> filtered=new ArrayList<>();final int[] shown={0};final boolean[] ready={false};
         Runnable render=()->{
-            String kind=(String)section.getSelectedItem(),cat=(String)category.getSelectedItem(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);activeBrowseSection=kind;
+            String kind=(String)section.getSelectedItem(),cat=(String)category.getSelectedItem(),q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);activeBrowseSection=kind;updateBrowseEpgSummary();
             filtered.clear();java.util.LinkedHashSet<String> gs=new java.util.LinkedHashSet<>();
             ArrayList<Stream> display=kind.equals("Series")?groupM3uSeries(streams):streams; for(Stream st:display)if((kind.equals("Favorites")?prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url):kind.equals(st.kind)))gs.add(st.group);
             ArrayList<String> options=new ArrayList<>();options.add("All categories");options.addAll(gs);
@@ -236,6 +240,27 @@ public class MainActivity extends AppCompatActivity {
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();browsingScreen=true;setContentView(panel);
+    }
+    private void updateBrowseEpgSummary(){
+        if(browseEpgSummary==null)return;
+        if(!"Live TV".equals(activeBrowseSection)){browseEpgSummary.setVisibility(View.GONE);return;}
+        browseEpgSummary.setVisibility(View.VISIBLE);
+        String url="";
+        if(sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null)url=sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString();
+        int index=liveChannelUrls.indexOf(url);
+        if(index<0){browseEpgSummary.setText("Select a Live TV channel to see what's playing now.");return;}
+        String channel=index<liveChannelTitles.size()?liveChannelTitles.get(index):"Live TV";
+        String epgId=index<liveChannelEpgIds.size()?liveChannelEpgIds.get(index):"";
+        String streamId=index<liveProviderStreamIds.size()?liveProviderStreamIds.get(index):"";
+        ArrayList<EpgProgram> programs=epgId.isEmpty()?null:epgByChannel.get(epgId);
+        if(programs==null&&!streamId.isEmpty())programs=epgByChannel.get(streamId);
+        long now=System.currentTimeMillis();
+        if(programs!=null)for(EpgProgram program:programs)if(program.start<=now&&program.end>now){
+            String time=new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.end));
+            browseEpgSummary.setText(channel+"  •  NOW "+time+"\n"+program.title+(program.description==null||program.description.trim().isEmpty()?"":"\n"+program.description));
+            return;
+        }
+        browseEpgSummary.setText(channel+"  •  Now playing information unavailable");
     }
     private void playStream(Stream st){
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
