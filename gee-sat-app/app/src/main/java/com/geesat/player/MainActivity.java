@@ -38,6 +38,7 @@ public class MainActivity extends AppCompatActivity {
     public static ArrayList<String> liveChannelTitles=new ArrayList<>();
     public static ArrayList<String> liveChannelGroups=new ArrayList<>();
     public static ArrayList<String> liveChannelEpgIds=new ArrayList<>();
+    public static String returnSection="Live TV";
     private final int BG=Color.rgb(7,11,19), PANEL=Color.rgb(20,29,43), MINT=Color.rgb(57,245,197);
     private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final ArrayList<Playlist> playlists=new ArrayList<>();
@@ -188,6 +189,7 @@ public class MainActivity extends AppCompatActivity {
         section.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){ready[0]=false;render.run();}});
         category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){if(ready[0])render.run();}});
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
+        int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
     }
     private void addStreamRow(LinearLayout list,Stream st){
