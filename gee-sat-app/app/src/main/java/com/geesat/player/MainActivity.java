@@ -84,7 +84,7 @@ public class MainActivity extends AppCompatActivity {
     private EditText field(String hint,boolean secret){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff526477));if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);return e;}
     private void buildUi(){
         playlistManagerView=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);playlistManagerView.addView(root);setContentView(playlistManagerView);
-        TextView logo=text("GEE SAT",30,MINT);logo.setGravity(Gravity.CENTER);logo.setTypeface(null,1);logo.setShadowLayer(12,0,0,0xff087dff);root.addView(logo);
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.geesat_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setAdjustViewBounds(true);LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(-1,104);logoParams.bottomMargin=2;root.addView(logo,logoParams);
         TextView sub=text("PLAYLIST MANAGER",12,0xff9ba9ba);sub.setGravity(Gravity.CENTER);root.addView(sub);
         Button device=button("DEVICE OPTION: "+(prefs.getInt("device_mode",0)==1?"TV":"MOBILE")+"  •  CHANGE");device.setTextSize(12);LinearLayout.LayoutParams dp=match(44);dp.topMargin=10;root.addView(device,dp);device.setOnClickListener(v->showDeviceOption(false));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
@@ -97,6 +97,7 @@ public class MainActivity extends AppCompatActivity {
         TextView sh=text("Your Playlists",21,Color.WHITE);sh.setTypeface(null,1);root.addView(sh);space(8);
         savedBox=new LinearLayout(this);savedBox.setOrientation(LinearLayout.VERTICAL);root.addView(savedBox);
         TextView note=text("Add an Xtream Codes server or an M3U playlist URL. Saved playlists remain on this device.",12,0xff9ba9ba);note.setPadding(0,20,0,0);root.addView(note);
+        ImageView theater=new ImageView(this);theater.setImageResource(R.drawable.playlist_theater);theater.setScaleType(ImageView.ScaleType.CENTER_CROP);theater.setContentDescription("Gee Sat home theater background");LinearLayout.LayoutParams theaterParams=new LinearLayout.LayoutParams(-1,260);theaterParams.topMargin=18;root.addView(theater,theaterParams);
     }
     private void addField(EditText e){LinearLayout.LayoutParams lp=match(52);lp.topMargin=7;root.addView(e,lp);}
     private LinearLayout.LayoutParams match(int h){return new LinearLayout.LayoutParams(-1,h);}
