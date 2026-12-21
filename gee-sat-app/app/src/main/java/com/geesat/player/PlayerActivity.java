@@ -52,9 +52,11 @@ public class PlayerActivity extends AppCompatActivity {
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         if(!fromBrowse){
             if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
-                List<MediaItem> items=new ArrayList<>();
-                for(int i=0;i<urls.size();i++){MediaItem.Builder mb=new MediaItem.Builder().setUri(urls.get(i));if(titles!=null&&i<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(i)).build());items.add(mb.build());}
-                selectedChannel=Math.max(0,Math.min(selectedChannel,items.size()-1));player.setMediaItems(items,selectedChannel,0);
+                selectedChannel=Math.max(0,Math.min(selectedChannel,urls.size()-1));
+                String selectedUrl=urls.get(selectedChannel);
+                MediaItem.Builder mb=new MediaItem.Builder().setUri(selectedUrl);
+                if(titles!=null&&selectedChannel<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(selectedChannel)).build());
+                player.setMediaItem(mb.build());
             }else if(url!=null&&!url.isEmpty())player.setMediaItem(MediaItem.fromUri(url));
             player.prepare();player.play();
         }
@@ -191,7 +193,7 @@ public class PlayerActivity extends AppCompatActivity {
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
-            row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();screen=0;showScreen();});added++;
+            row.setOnClickListener(v->{selectedChannel=index;if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=new MediaItem.Builder().setUri(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
         }
         loadingGuide=false;
     }
