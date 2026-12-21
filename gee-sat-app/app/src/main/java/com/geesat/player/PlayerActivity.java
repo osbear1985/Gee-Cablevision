@@ -23,7 +23,7 @@ public class PlayerActivity extends AppCompatActivity {
     private int screen=0;
     private int selectedChannel=0;
     private SharedPreferences prefs;
-    private final int BG=Color.rgb(7,14,29), PANEL=Color.rgb(20,39,65), BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
+    private final int BG=Color.rgb(7,14,29), PANEL=0xCC102746, BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
     private ArrayList<String> urls,titles,groups,epgIds;
 
     @Override protected void onCreate(Bundle b){
@@ -50,11 +50,11 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(10,8,10,8);return t;}
     private void showScreen(){
-        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);setContentView(root);
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xCC071426);setContentView(root);
         detachPlayerView();
         if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(PANEL);root.addView(top,new LinearLayout.LayoutParams(-1,280));
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xCC102746);root.addView(top,new LinearLayout.LayoutParams(-1,280));
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
         String name=currentTitle();info.setPadding(6,8,12,8);info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
@@ -62,7 +62,7 @@ public class PlayerActivity extends AppCompatActivity {
         else {info.addView(label("Program information unavailable",14,0xffb9c9dc));info.addView(label("Program description will appear here when supplied by your TV provider.",14,0xffd4e2f2));}
         if(screen==2){
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-            categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0xff102b4b);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(360,-1));buildCategories();
+            categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0xCC102B4B);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(360,-1));buildCategories();
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);body.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildTimeline(timeline);
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);String[] labels={"SEARCH","FAVORITES","CONTENT","SETTINGS"};for(String action:labels){Button b=new Button(this);b.setText(action);b.setTextSize(11);b.setOnClickListener(v->{if("SEARCH".equals(action)){MainActivity.returnSection="Live TV";finish();}else if("FAVORITES".equals(action)){returnToSection("Favorites");}else if("CONTENT".equals(action)){openContentPicker();}else manageCategories();});actions.addView(b,new LinearLayout.LayoutParams(0,48,1));}root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }else{
@@ -70,7 +70,7 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("SETTINGS");settings.setTextSize(10);settings.setOnClickListener(v->manageCategories());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
-    private void openContentPicker(){String[] choices={"Live TV","Movies","Series","Favorites"};new android.app.AlertDialog.Builder(this).setTitle("Go to content").setItems(choices,(d,which)->returnToSection(choices[which])).setNegativeButton("Cancel",null).show();}
+    private void openContentPicker(){String[] choices={"Live TV","Movies","Series","Favorites"};new android.app.AlertDialog.Builder(this).setTitle("Go to content").setItems(choices,(d,which)->{MainActivity.returnSection=choices[which]; finish();}).setNegativeButton("Cancel",null).show();}
     private void returnToSection(String section){MainActivity.returnSection=section;finish();}
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
