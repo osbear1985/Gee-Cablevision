@@ -174,6 +174,9 @@ public class MainActivity extends AppCompatActivity {
         currentPlaylist=p;currentStreams=streams;
         if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);
+        if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);
+        browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);
+        panel.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,getResources().getConfiguration().smallestScreenWidthDp>=600?300:210));
         TextView title=text(p.name+" — "+streams.size()+" items",19,Color.WHITE);title.setTypeface(null,1);panel.addView(title);
         String[] kinds={"Live TV","Movies","Series","Favorites"};Spinner section=new Spinner(this);section.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,kinds));panel.addView(section,match(48));
         EditText search=field("Search channels, movies or series",false);panel.addView(search,match(48));
@@ -198,7 +201,21 @@ public class MainActivity extends AppCompatActivity {
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();new AlertDialog.Builder(this).setView(panel).setPositiveButton("Close",null).show();
     }
-    private void playStream(Stream st){\n        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();\n        if("Live TV".equals(st.kind)){\n            ArrayList<MediaItem> queue=new ArrayList<>();int selected=0;\n            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){if(channel.url.equals(st.url))selected=queue.size();MediaMetadata metadata=new MediaMetadata.Builder().setTitle(channel.name).build();queue.add(new MediaItem.Builder().setUri(channel.url).setMediaMetadata(metadata).build());}}\n            if(!queue.isEmpty())sharedPlayer.setMediaItems(queue,selected,0);else sharedPlayer.setMediaItem(new MediaItem.Builder().setUri(st.url).setMediaMetadata(new MediaMetadata.Builder().setTitle(st.name).build()).build());\n        }else playUrl(st.url,st.name);\n        sharedPlayer.prepare();sharedPlayer.play();\n    }\n    private void playUrl(String url,String title){\n        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();\n        MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();\n        sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();\n    }\n    private void addStreamRow(LinearLayout list,Stream st){
+    private void playStream(Stream st){
+        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
+        if("Live TV".equals(st.kind)){
+            ArrayList<MediaItem> queue=new ArrayList<>();int selected=0;
+            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){if(channel.url.equals(st.url))selected=queue.size();MediaMetadata metadata=new MediaMetadata.Builder().setTitle(channel.name).build();queue.add(new MediaItem.Builder().setUri(channel.url).setMediaMetadata(metadata).build());}}
+            if(!queue.isEmpty())sharedPlayer.setMediaItems(queue,selected,0);else sharedPlayer.setMediaItem(new MediaItem.Builder().setUri(st.url).setMediaMetadata(new MediaMetadata.Builder().setTitle(st.name).build()).build());
+        }else playUrl(st.url,st.name);
+        sharedPlayer.prepare();sharedPlayer.play();
+    }
+    private void playUrl(String url,String title){
+        if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
+        MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();
+        sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();
+    }
+    private void addStreamRow(LinearLayout list,Stream st){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,3,8,3);
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         TextView item=text(st.name,15,Color.WHITE);row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
