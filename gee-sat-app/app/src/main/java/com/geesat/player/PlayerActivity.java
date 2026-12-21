@@ -15,6 +15,15 @@ import java.util.List;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PlayerActivity extends AppCompatActivity {
     private boolean fromBrowse=false;
@@ -26,6 +35,8 @@ public class PlayerActivity extends AppCompatActivity {
     private SharedPreferences prefs;
     private final int BG=Color.rgb(7,14,29), PANEL=0xCC102746, BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
     private ArrayList<String> urls,titles,groups,epgIds;
+    private final ExecutorService epgExecutor=Executors.newFixedThreadPool(6);
+    private volatile boolean epgFallbackStarted=false;
 
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
@@ -48,6 +59,36 @@ public class PlayerActivity extends AppCompatActivity {
             player.prepare();player.play();
         }
         showScreen();
+        loadProviderEpgFallback();
+    }
+    private void loadProviderEpgFallback(){
+        if(epgFallbackStarted||MainActivity.epgServer==null||MainActivity.epgServer.isEmpty()||MainActivity.epgUsername==null||MainActivity.epgUsername.isEmpty()||urls==null)return;
+        epgFallbackStarted=true;
+        final int count=Math.min(urls.size(),60);
+        for(int i=0;i<count;i++){
+            final int index=i;
+            epgExecutor.execute(()->{
+                try{
+                    String streamId=MainActivity.liveProviderStreamIds!=null&&index<MainActivity.liveProviderStreamIds.size()?MainActivity.liveProviderStreamIds.get(index):"";
+                    String epgId=epgIds!=null&&index<epgIds.size()?epgIds.get(index):"";
+                    if(streamId==null||streamId.isEmpty())return;
+                    String query="username="+URLEncoder.encode(MainActivity.epgUsername,"UTF-8")+"&password="+URLEncoder.encode(MainActivity.epgPassword,"UTF-8")+"&action=get_short_epg&stream_id="+URLEncoder.encode(streamId,"UTF-8")+"&limit=12";
+                    URL endpoint=new URL(MainActivity.epgServer+"/player_api.php?"+query);
+                    HttpURLConnection c=(HttpURLConnection)endpoint.openConnection();c.setConnectTimeout(7000);c.setReadTimeout(9000);c.setRequestProperty("User-Agent","GeeSat/1.0");
+                    StringBuilder body=new StringBuilder();try{int code=c.getResponseCode();if(code<200||code>=300)return;BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}finally{c.disconnect();}
+                    JSONObject root=new JSONObject(body.toString());JSONArray programs=root.optJSONArray("epg_list");if(programs==null)programs=root.optJSONArray("data");if(programs==null)return;
+                    ArrayList<MainActivity.EpgProgram> parsed=new ArrayList<>();
+                    for(int n=0;n<programs.length();n++){JSONObject o=programs.optJSONObject(n);if(o==null)continue;long start=epoch(o,"start_timestamp","start");long end=epoch(o,"stop_timestamp","end");String title=o.optString("title","");String description=o.optString("description","");if(start>0&&end>start&&!title.isEmpty())parsed.add(new MainActivity.EpgProgram(start,end,title,description));}
+                    if(!parsed.isEmpty()){String key=(epgId==null||epgId.isEmpty())?streamId:epgId;MainActivity.epgByChannel.put(key,parsed);if(!key.equals(streamId))MainActivity.epgByChannel.put(streamId,parsed);}
+                    runOnUiThread(()->{if(!isFinishing()&&screen!=0)showScreen();});
+                }catch(Exception ignored){}
+            });
+        }
+    }
+    private long epoch(JSONObject o,String primary,String fallback){
+        Object value=o.opt(primary);if(value==null||value==JSONObject.NULL)value=o.opt(fallback);if(value==null||value==JSONObject.NULL)return 0;
+        try{long n=Long.parseLong(String.valueOf(value));return n<100000000000L?n*1000L:n;}catch(Exception ignored){}
+        try{return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).parse(String.valueOf(value)).getTime();}catch(Exception ignored){return 0;}
     }
     private void detachPlayerView(){
         if(playerView!=null && playerView.getParent() instanceof android.view.ViewGroup){
@@ -109,7 +150,7 @@ public class PlayerActivity extends AppCompatActivity {
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
             TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(180,-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
-            String id=epgIds!=null&&i<epgIds.size()?epgIds.get(i):"";ArrayList<MainActivity.EpgProgram> list=(id==null||id.isEmpty())?null:MainActivity.epgByChannel.get(id);
+            String id=epgIds!=null&&i<epgIds.size()?epgIds.get(i):"";String streamId=MainActivity.liveProviderStreamIds!=null&&i<MainActivity.liveProviderStreamIds.size()?MainActivity.liveProviderStreamIds.get(i):"";ArrayList<MainActivity.EpgProgram> list=(id==null||id.isEmpty())?null:MainActivity.epgByChannel.get(id);if(list==null&&streamId!=null&&!streamId.isEmpty())list=MainActivity.epgByChannel.get(streamId);
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
@@ -128,12 +169,13 @@ public class PlayerActivity extends AppCompatActivity {
         for(String g:unique){CheckBox cb=new CheckBox(this);cb.setText(g);cb.setTextColor(Color.WHITE);cb.setChecked(isEnabled(g));items.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(g,checked).apply());}
         new android.app.AlertDialog.Builder(this).setTitle("Show or hide categories").setView(box).setPositiveButton("Done",(d,w)->{selectedCategory=null;showScreen();}).show();
     }
-    private MainActivity.EpgProgram currentProgram(){String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";return programFor(id);}
+    private MainActivity.EpgProgram currentProgram(){String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";MainActivity.EpgProgram p=programFor(id);if(p==null&&MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size())p=programFor(MainActivity.liveProviderStreamIds.get(selectedChannel));return p;}
     private MainActivity.EpgProgram nextProgram(MainActivity.EpgProgram current){if(current==null||epgIds==null||selectedChannel>=epgIds.size())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(epgIds.get(selectedChannel));if(list==null)return null;MainActivity.EpgProgram best=null;for(MainActivity.EpgProgram p:list)if(p.start>=current.end&&(best==null||p.start<best.start))best=p;return best;}
     private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return list.isEmpty()?null:list.get(0);}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else if(fromBrowse){finish();}else{screen=1;showScreen();}}
+    @Override protected void onDestroy(){epgExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onStop(){super.onStop();
         // Keep the shared player alive while the user browses other Gee Sat sections.
         // The next PlayerActivity replaces the media item or live-channel queue.
