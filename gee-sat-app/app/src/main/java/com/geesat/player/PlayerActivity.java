@@ -53,17 +53,6 @@ public class PlayerActivity extends AppCompatActivity {
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         player=MainActivity.sharedPlayer;
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
-        channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
-            @Override public boolean onDown(MotionEvent event){return true;}
-            @Override public boolean onFling(MotionEvent start,MotionEvent end,float velocityX,float velocityY){
-                float dx=end.getX()-start.getX(),dy=end.getY()-start.getY();
-                if(Math.abs(dx)>90&&Math.abs(dx)>Math.abs(dy)*1.25f&&"Live TV".equals(getIntent().getStringExtra("kind"))){
-                    switchLiveChannel(dx<0?1:-1);return true;
-                }
-                return false;
-            }
-        });
-        playerView.setOnTouchListener((v,event)->{channelGestureDetector.onTouchEvent(event);return false;});
         if(!fromBrowse){
             if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
                 selectedChannel=Math.max(0,Math.min(selectedChannel,urls.size()-1));
@@ -150,6 +139,15 @@ public class PlayerActivity extends AppCompatActivity {
             return printable>=decoded.length()*0.85?decoded:s;
         }catch(Exception ignored){return s;}
     }
+    private void bindChannelArrowButtons(){
+        if(!"Live TV".equals(getIntent().getStringExtra("kind")))return;
+        int previousId=getResources().getIdentifier("exo_prev","id",getPackageName());
+        int nextId=getResources().getIdentifier("exo_next","id",getPackageName());
+        View previous=previousId==0?null:playerView.findViewById(previousId);
+        View next=nextId==0?null:playerView.findViewById(nextId);
+        if(previous!=null){previous.setVisibility(View.VISIBLE);previous.setEnabled(true);previous.setAlpha(0.9f);previous.setOnClickListener(v->switchLiveChannel(-1));}
+        if(next!=null){next.setVisibility(View.VISIBLE);next.setEnabled(true);next.setAlpha(0.9f);next.setOnClickListener(v->switchLiveChannel(1));}
+    }
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
         int next=(selectedChannel+direction+urls.size())%urls.size();
@@ -174,7 +172,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void showScreen(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xCC071426);setContentView(root);
         detachPlayerView();
-        if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
+        if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));bindChannelArrowButtons();getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xCC102746);root.addView(top,new LinearLayout.LayoutParams(-1,280));
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
