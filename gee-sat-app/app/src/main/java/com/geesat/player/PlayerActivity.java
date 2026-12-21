@@ -85,7 +85,7 @@ public class PlayerActivity extends AppCompatActivity {
             String epg=epgIds!=null&&i<epgIds.size()?epgIds.get(i):"";MainActivity.EpgProgram p=programFor(epg);MainActivity.EpgProgram next=p==null?null:nextProgram(p);
             String schedule=p==null?"No guide data":time(p.start)+"–"+time(p.end)+"  "+p.title+(next==null?"":"    NEXT "+time(next.start)+"–"+time(next.end)+"  "+next.title);
             TextView show=label(schedule,14,0xffd5e8ff);show.setSingleLine(true);show.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(show,new LinearLayout.LayoutParams(0,-2,1));
-            row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();buildGuideRows();});
+            row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();screen=0;showScreen();});
         }
     }
     private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
