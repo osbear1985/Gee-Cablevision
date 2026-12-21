@@ -185,8 +185,22 @@ public class MainActivity extends AppCompatActivity {
                 reopenStreamsAfterPlayer=true;
                 startActivity(in);
             }else{
-                browsingScreen=false;
-                setContentView(playlistManagerView);
+                // Movie and series playback should return to the immersive player,
+                // not abandon the selected content and jump to Playlist Manager.
+                String currentUrl="";
+                if(sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null)
+                    currentUrl=sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString();
+                if(!currentUrl.isEmpty()){
+                    Intent in=new Intent(this,PlayerActivity.class);
+                    in.putExtra("keep_existing",true);
+                    in.putExtra("kind",activeBrowseSection);
+                    in.putExtra("url",currentUrl);
+                    reopenStreamsAfterPlayer=true;
+                    startActivity(in);
+                }else{
+                    browsingScreen=false;
+                    setContentView(playlistManagerView);
+                }
             }
             return;
         }
