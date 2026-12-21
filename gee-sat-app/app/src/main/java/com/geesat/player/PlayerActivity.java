@@ -19,7 +19,7 @@ import java.util.Locale;
 public class PlayerActivity extends AppCompatActivity {
     private ExoPlayer player;
     private PlayerView playerView;
-    private LinearLayout root, guideRows, categoryRail;
+    private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
     private int screen=0;
     private int selectedChannel=0;
     private SharedPreferences prefs;
@@ -58,15 +58,15 @@ public class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
         String name=currentTitle();info.setPadding(6,8,12,8);info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
-        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);TextView desc=label(program.description==null||program.description.trim().isEmpty()?"Description unavailable":program.description,14,0xffd4e2f2);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
+        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);TextView desc=label(program.description==null||program.description.trim().isEmpty()?"Description unavailable":program.description,14,0xffd4e2f2);desc.setMaxLines(5);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
         else info.addView(label("Program information unavailable",14,0xffb9c9dc));
         if(screen==2){
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
             categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0xff102b4b);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(360,-1));buildCategories();
-            LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);body.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildTimeHeader(timeline);ScrollView scroll=new ScrollView(this);guideRows=new LinearLayout(this);guideRows.setOrientation(LinearLayout.VERTICAL);scroll.addView(guideRows);timeline.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));buildGuideRows();
+            LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);body.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildTimeline(timeline);
             Button manage=new Button(this);manage.setText("MANAGE CATEGORIES");manage.setOnClickListener(v->manageCategories());root.addView(manage,new LinearLayout.LayoutParams(-1,48));
         }else{
-            ScrollView scroll=new ScrollView(this);guideRows=new LinearLayout(this);guideRows.setOrientation(LinearLayout.VERTICAL);scroll.addView(guideRows);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));buildGuideRows();
+            LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);root.addView(timeline,new LinearLayout.LayoutParams(-1,0,1));buildTimeline(timeline);
             Button showCats=new Button(this);showCats.setText("SHOW CATEGORIES");showCats.setOnClickListener(v->{screen=2;showScreen();});root.addView(showCats,new LinearLayout.LayoutParams(-1,48));
         }
     }
@@ -78,28 +78,36 @@ public class PlayerActivity extends AppCompatActivity {
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
     private void buildTimeHeader(LinearLayout timeline){
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff263f5e);
-        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(270,-1));
+        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(230,-1));
         long start=guideStart();for(int j=0;j<6;j++){TextView hour=label(time(start+j*30L*60L*1000L),12,Color.WHITE);hour.setSingleLine(true);hour.setGravity(Gravity.CENTER);hour.setPadding(2,4,2,4);hour.setBackground(makeBorder(0xff263f5e));header.addView(hour,new LinearLayout.LayoutParams(0,-1,1));}
         timeline.addView(header,new LinearLayout.LayoutParams(-1,48));
     }
     private android.graphics.drawable.Drawable makeBorder(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setStroke(1,0xff3977a8);return d;}
-    private void buildGuideRows(){
-        if(guideRows==null)return;guideRows.removeAllViews();if(urls==null)return;
-        long windowStart=guideStart();
-        for(int i=0;i<urls.size();i++){
-            String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";if(!isEnabled(g)||(selectedCategory!=null&&!selectedCategory.equals(g)))continue;
-            final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackgroundColor(i==selectedChannel?0xff174f85:PANEL);guideRows.addView(row,new LinearLayout.LayoutParams(-1,76));
+    private void buildTimeline(LinearLayout timeline){
+        buildTimeHeader(timeline);guideScroll=new ScrollView(this);guideScroll.setFillViewport(false);
+        guideRows=new LinearLayout(this);guideRows.setOrientation(LinearLayout.VERTICAL);guideScroll.addView(guideRows);
+        timeline.addView(guideScroll,new LinearLayout.LayoutParams(-1,0,1));
+        nextGuideIndex=0;appendGuideRows(70);
+        guideScroll.setOnScrollChangeListener((View v,int sx,int sy,int ox,int oy)->{
+            if(!loadingGuide&&sy+guideScroll.getHeight()>=guideRows.getHeight()-240&&nextGuideIndex<(urls==null?0:urls.size()))appendGuideRows(50);
+        });
+    }
+    private void appendGuideRows(int amount){
+        if(loadingGuide||guideRows==null||urls==null)return;loadingGuide=true;int added=0;
+        while(nextGuideIndex<urls.size()&&added<amount){
+            int i=nextGuideIndex++;String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";
+            if(!isEnabled(g)||(selectedCategory!=null&&!selectedCategory.equals(g)))continue;
+            final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xff174f85:PANEL));guideRows.addView(row,new LinearLayout.LayoutParams(-1,76));
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
-            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(220,-1));
+            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(180,-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
             String id=epgIds!=null&&i<epgIds.size()?epgIds.get(i):"";ArrayList<MainActivity.EpgProgram> list=(id==null||id.isEmpty())?null:MainActivity.epgByChannel.get(id);
-            long windowEnd=windowStart+3L*60L*60L*1000L;long cursor=windowStart;
-            if(list!=null){java.util.ArrayList<MainActivity.EpgProgram> sorted=new java.util.ArrayList<>(list);java.util.Collections.sort(sorted,(a,b)->Long.compare(a.start,b.start));
-                for(MainActivity.EpgProgram p:sorted){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}
-            }
+            long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
+            if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
-            row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();screen=0;showScreen();});
+            row.setOnClickListener(v->{selectedChannel=index;player.seekToDefaultPosition(index);player.play();screen=0;showScreen();});added++;
         }
+        loadingGuide=false;
     }
     private void addEvent(LinearLayout events,String title,long duration){
         TextView box=label(title,13,0xffe4f1ff);box.setSingleLine(true);box.setEllipsize(android.text.TextUtils.TruncateAt.END);box.setGravity(Gravity.CENTER_VERTICAL);box.setBackground(makeBorder(0xff173b62));
