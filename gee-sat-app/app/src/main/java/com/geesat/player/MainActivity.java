@@ -210,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
             if(userValue.isEmpty()||passValue.isEmpty()){toast("Enter the XMLTV username and password.");return;}
             base=base.replaceAll("/+$","");
             if(base.toLowerCase(Locale.ROOT).endsWith("/xmltv.php"))base=base.substring(0,base.length()-9).replaceAll("/+$","");
-            address=base+"/xmltv.php?username="+enc(userValue)+"&password="+enc(passValue);
+            try{address=base+"/xmltv.php?username="+enc(userValue)+"&password="+enc(passValue);}catch(Exception e){toast("Could not build the XMLTV URL.");return;}
         }
         if(!address.isEmpty()&&!(address.startsWith("http://")||address.startsWith("https://"))){toast("Enter a complete XMLTV URL beginning with http:// or https://, or leave it blank.");return;}
         prefs.edit().putString("preferred_xmltv_url",address).apply();
