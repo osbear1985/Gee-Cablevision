@@ -108,9 +108,13 @@ public class MainActivity extends AppCompatActivity {
         if(prefs.getInt("device_mode",0)!=1)return;
         playlistManagerView.setFocusable(false);playlistManagerView.setFocusableInTouchMode(false);
         root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        View[] fields={name,server,username,password,preferredXmltv};
-        for(View v:fields){v.setFocusable(true);v.setFocusableInTouchMode(true);}
-        name.post(()->{if(name!=null)name.requestFocus();});
+        View[] order={preferredXmltv,name,type,server,username,password};
+        for(View v:order){v.setFocusable(true);v.setFocusableInTouchMode(true);v.setId(View.generateViewId());}
+        for(int i=0;i<order.length;i++){
+            if(i>0){order[i].setNextFocusUpId(order[i-1].getId());order[i].setNextFocusLeftId(order[i-1].getId());}
+            if(i<order.length-1){order[i].setNextFocusDownId(order[i+1].getId());order[i].setNextFocusRightId(order[i+1].getId());}
+        }
+        preferredXmltv.post(()->{if(preferredXmltv!=null)preferredXmltv.requestFocus();});
     }
     private void buildUi(){
         playlistManagerView=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);playlistManagerView.addView(root);setContentView(playlistManagerView);
@@ -132,6 +136,7 @@ public class MainActivity extends AppCompatActivity {
         savedBox=new LinearLayout(this);savedBox.setOrientation(LinearLayout.VERTICAL);root.addView(savedBox);
         TextView note=text("Add an Xtream Codes server or an M3U playlist URL. Saved playlists remain on this device.",12,0xff9ba9ba);note.setPadding(0,20,0,0);root.addView(note);
         ImageView theater=new ImageView(this);theater.setImageResource(R.drawable.playlist_theater);theater.setScaleType(ImageView.ScaleType.CENTER_CROP);theater.setContentDescription("Gee Sat home theater background");LinearLayout.LayoutParams theaterParams=new LinearLayout.LayoutParams(-1,260);theaterParams.topMargin=18;root.addView(theater,theaterParams);
+        enableTvFocus();
     }
     private void addField(EditText e){LinearLayout.LayoutParams lp=match(52);lp.topMargin=7;root.addView(e,lp);}
     private LinearLayout.LayoutParams match(int h){return new LinearLayout.LayoutParams(-1,h);}
