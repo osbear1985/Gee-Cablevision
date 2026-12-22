@@ -71,6 +71,9 @@ public class PlayerActivity extends AppCompatActivity {
         if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer.Builder(this).setLocalPlayer(MainActivity.sharedPlayer).build();
         player=MainActivity.sharedCastPlayer;
         player.addListener(new Player.Listener(){
+            @Override public void onPlayerError(androidx.media3.common.PlaybackException error){
+                runOnUiThread(()->Toast.makeText(PlayerActivity.this,"Playback failed: "+error.errorCodeName+" — "+(error.getMessage()==null?"Check stream URL, provider access, or format.":error.getMessage()),Toast.LENGTH_LONG).show());
+            }
             @Override public void onDeviceInfoChanged(DeviceInfo deviceInfo){
                 boolean remote=deviceInfo.playbackType==DeviceInfo.PLAYBACK_TYPE_REMOTE;
                 if(!"Live TV".equals(getIntent().getStringExtra("kind")))return;
