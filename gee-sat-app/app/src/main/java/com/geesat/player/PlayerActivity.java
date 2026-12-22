@@ -207,6 +207,16 @@ public class PlayerActivity extends AppCompatActivity {
             return printable>=decoded.length()*0.85?decoded:s;
         }catch(Exception ignored){return s;}
     }
+    private boolean isLiveTvPlayback(){
+        String kind=getIntent().getStringExtra("kind");
+        if(kind!=null&&kind.trim().equalsIgnoreCase("Live TV"))return true;
+        if(urls==null||urls.isEmpty()||player==null)return false;
+        MediaItem current=player.getCurrentMediaItem();
+        if(current==null||current.localConfiguration==null)return false;
+        String currentUrl=current.localConfiguration.uri.toString();
+        for(String candidate:urls)if(candidate!=null&&candidate.equals(currentUrl))return true;
+        return false;
+    }
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
         int next=(selectedChannel+direction+urls.size())%urls.size();
@@ -255,7 +265,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
             LinearLayout channelNav=null;
-            if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&urls.size()>1){
+            if(isLiveTvPlayback()&&urls!=null&&urls.size()>1){
                 channelNav=new LinearLayout(this);channelNav.setGravity(Gravity.CENTER);channelNav.setOrientation(LinearLayout.HORIZONTAL);channelNav.setBackgroundColor(0x66000000);
                 Button previous=new Button(this);previous.setText("‹  PREVIOUS");previous.setTextSize(12);previous.setAlpha(0.24f);previous.setFocusable(true);previous.setOnFocusChangeListener((v,focused)->previous.setAlpha(focused?0.95f:0.24f));previous.setOnClickListener(v->switchLiveChannel(-1));channelNav.addView(previous,new LinearLayout.LayoutParams(dp(150),dp(48)));
                 Button next=new Button(this);next.setText("NEXT  ›");next.setTextSize(12);next.setAlpha(0.24f);next.setFocusable(true);next.setOnFocusChangeListener((v,focused)->next.setAlpha(focused?0.95f:0.24f));next.setOnClickListener(v->switchLiveChannel(1));channelNav.addView(next,new LinearLayout.LayoutParams(dp(150),dp(48)));
@@ -264,14 +274,14 @@ public class PlayerActivity extends AppCompatActivity {
                 playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);nav.setVisibility(controlVisibility);}));
             }
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
-            if("Live TV".equals(getIntent().getStringExtra("kind"))){buildLiveInfoOverlay(videoStage);showLiveInfoOverlay();}
+            if(isLiveTvPlayback()){buildLiveInfoOverlay(videoStage);showLiveInfoOverlay();}
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,280));
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,320));
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
         String name=currentTitle();info.setPadding(6,8,12,8);info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
-        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);String description=program.description==null||program.description.trim().isEmpty()?"No program description provided by the TV provider.":program.description;TextView desc=label(description,14,0xffd4e2f2);desc.setMaxLines(5);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
+        if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);String description=program.description==null||program.description.trim().isEmpty()?"No program description provided by the TV provider.":program.description;TextView desc=label(description,14,0xffd4e2f2);desc.setMaxLines(8);desc.setEllipsize(null);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
         else {info.addView(label("Program information unavailable",14,0xffb9c9dc));info.addView(label("Program description will appear here when supplied by your TV provider.",14,0xffd4e2f2));}
         if(screen==2){
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
