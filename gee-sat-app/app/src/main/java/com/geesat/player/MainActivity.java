@@ -208,7 +208,7 @@ public class MainActivity extends AppCompatActivity {
         io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
-        currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);ArrayList<Stream> out=new ArrayList<>();
+        lastXtreamLoadError="";currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);ArrayList<Stream> out=new ArrayList<>();
         loadXtreamSection(out,base,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,auth,"get_series_categories","get_series","Series","series");
@@ -217,13 +217,19 @@ public class MainActivity extends AppCompatActivity {
         if(!preferredLoaded)try{loadXmltv(xmltv,out);}catch(Exception ignored){}
         return out;
     }
+    private String lastXtreamLoadError="";
     private void loadXtreamSection(ArrayList<Stream> out,String base,String auth,String catAction,String listAction,String kind,String path)throws Exception{
+        java.util.HashMap<String,String> names=new java.util.HashMap<>();
+        // Category metadata is optional; some providers return an empty or unsupported category action.
         try{
-            JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));java.util.HashMap<String,String> names=new java.util.HashMap<>();
+            JSONArray cats=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+catAction));
             for(int i=0;i<cats.length();i++){JSONObject o=cats.getJSONObject(i);names.put(o.optString("category_id"),o.optString("category_name","Uncategorized"));}
-            JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
         }catch(Exception ignored){}
+        // Fetch the actual stream list independently so a category error cannot hide working content.
+        try{
+            JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");if(id.isEmpty())continue;String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
+        }catch(Exception e){lastXtreamLoadError=kind+": "+e.getMessage();}
     }
     private String currentUser,currentPass;
     private String pUser(){return currentUser==null?"":currentUser;}
@@ -346,7 +352,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showStreams(Playlist p,ArrayList<Stream> streams){
         currentPlaylist=p;currentStreams=streams;
-        if(streams.isEmpty()){toast("No content found. Check playlist access and content permissions.");return;}
+        if(streams.isEmpty()){toast(lastXtreamLoadError.isEmpty()?"No content found. Check playlist access and content permissions.":"No content found. "+lastXtreamLoadError);return;}
         LinearLayout panel=new LinearLayout(this);browsePanel=panel;panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(12,10,12,10);panel.setBackgroundColor(0xD9102946);browsePreviewHeight=getResources().getConfiguration().smallestScreenWidthDp>=600?380:280;
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);
         browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);
