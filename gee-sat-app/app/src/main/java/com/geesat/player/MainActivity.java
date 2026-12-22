@@ -526,7 +526,7 @@ public class MainActivity extends AppCompatActivity {
         if(series.episodes!=null){
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
             ScrollView sc=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);sc.addView(rows);box.addView(sc);
-            for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);rows.addView(item);item.setOnClickListener(v->playUrl(ep.url,ep.name));}
+            for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->item.setBackground(focusBackground(focused)));rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(ep.url,ep.name));}
             if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,0,new LinearLayout.LayoutParams(-1,210));browsingScreen=true;setContentView(box);return;
         }
         toast("Loading "+series.name+"…");
@@ -550,7 +550,7 @@ public class MainActivity extends AppCompatActivity {
         Runnable render=()->{
             rows.removeAllViews();String key=(String)season.getSelectedItem();JSONArray list=episodes.optJSONArray(key);if(list==null)return;
             for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=series.server+"/series/"+safeEncode(series.user)+"/"+safeEncode(series.pass)+"/"+id+"."+ext;
-                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
+                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->item.setBackground(focusBackground(focused)));rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
             }
         };
         season.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){render.run();}});
