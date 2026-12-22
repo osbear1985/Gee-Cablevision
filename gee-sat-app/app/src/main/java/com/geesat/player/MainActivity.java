@@ -227,9 +227,23 @@ public class MainActivity extends AppCompatActivity {
         }catch(Exception ignored){}
         // Fetch the actual stream list independently so a category error cannot hide working content.
         try{
-            JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
+            String response=get(base+"/player_api.php?"+auth+"&action="+listAction);
+            JSONArray a;
+            try{a=new JSONArray(response);}catch(Exception notArray){
+                JSONObject root=new JSONObject(response);
+                String[] possible={listAction,path,"data","items"};
+                JSONArray found=null;
+                for(String key:possible){if(root.opt(key) instanceof JSONArray){found=root.optJSONArray(key);break;}}
+                if(found==null){
+                    JSONObject userInfo=root.optJSONObject("user_info");
+                    String message=userInfo==null?"Provider returned an unexpected response":userInfo.optString("message","");
+                    if(message.isEmpty())message="Provider did not return a "+kind+" list (check API action and account access)";
+                    throw new Exception(message);
+                }
+                a=found;
+            }
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");if(id.isEmpty())continue;String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
-        }catch(Exception e){lastXtreamLoadError=kind+": "+e.getMessage();}
+        }catch(Exception e){String message=e.getMessage()==null?"Provider response error":e.getMessage();lastXtreamLoadError=kind+": "+message.replaceAll("(?i)(password|username)\\s*[:=]\\s*[^,}\\s]+","$1=[hidden]");}
     }
     private String currentUser,currentPass;
     private String pUser(){return currentUser==null?"":currentUser;}
