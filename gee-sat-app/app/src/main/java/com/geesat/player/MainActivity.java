@@ -469,6 +469,10 @@ public class MainActivity extends AppCompatActivity {
     private void addStreamRow(LinearLayout list,Stream st){
         boolean live="Live TV".equals(st.kind);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);
+        row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);
+        row.setBackground(focusBackground(false));
+        row.setOnFocusChangeListener((v,focused)->row.setBackground(focusBackground(focused)));
+        row.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,live?94:104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
@@ -480,8 +484,9 @@ public class MainActivity extends AppCompatActivity {
                 TextView desc=text(program.description,11,0xffb8c9dc);desc.setMaxLines(2);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(4,0,4,3);details.addView(desc,match(-2));
             }
         }
-        item.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});poster.setOnClickListener(v->item.performClick());
-        Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
+        item.setFocusable(false);poster.setFocusable(false);
+        item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
+        Button fav=new Button(this);fav.setText("☆");fav.setTextColor(MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setMinWidth(48);fav.setFocusable(true);fav.setOnFocusChangeListener((v,focused)->fav.setTextColor(focused?Color.WHITE:MINT));row.addView(fav);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);fav.setText("☆");toast("Removed from favorites");}else{f.add(st.url);fav.setText("★");toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();});
         list.addView(row);
     }
     private void loadArtwork(String address,ImageView view,String kind){
