@@ -84,7 +84,22 @@ public class PlayerActivity extends AppCompatActivity {
                     if(!causeText.trim().isEmpty())detail=detail.isEmpty()?causeText:detail+" | "+causeText;
                     cause=cause.getCause();
                 }
-                final String diagnostic=detail.isEmpty()?"No server response details were provided.":detail;
+                String requested="";
+                try{
+                    MediaItem failed=player.getCurrentMediaItem();
+                    if(failed!=null&&failed.localConfiguration!=null){
+                        android.net.Uri uri=failed.localConfiguration.uri;
+                        java.util.ArrayList<String> parts=new java.util.ArrayList<>();
+                        for(String part:uri.getPathSegments())parts.add(part);
+                        if(parts.size()>=4&&(parts.get(0).equals("live")||parts.get(0).equals("movie")||parts.get(0).equals("series"))){
+                            parts.set(1,"<user>");parts.set(2,"<password>");
+                        }
+                        StringBuilder safePath=new StringBuilder("/");
+                        for(int i=0;i<parts.size();i++){if(i>0)safePath.append("/");safePath.append(parts.get(i));}
+                        requested=" | Requested: "+uri.getScheme()+"://"+uri.getHost()+(uri.getPort()<0?"":":"+uri.getPort())+safePath;
+                    }
+                }catch(Exception ignored){}
+                final String diagnostic=(detail.isEmpty()?"No server response details were provided.":detail)+requested;
                 runOnUiThread(()->Toast.makeText(PlayerActivity.this,"Playback failed ("+error.errorCode+"): "+diagnostic,Toast.LENGTH_LONG).show());
             }
             @Override public void onDeviceInfoChanged(DeviceInfo deviceInfo){
