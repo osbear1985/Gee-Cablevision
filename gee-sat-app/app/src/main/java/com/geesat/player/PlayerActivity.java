@@ -244,9 +244,9 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout channelNav=null;
             if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&urls.size()>1){
                 channelNav=new LinearLayout(this);channelNav.setGravity(Gravity.CENTER);channelNav.setOrientation(LinearLayout.HORIZONTAL);channelNav.setBackgroundColor(0x66000000);
-                Button previous=new Button(this);previous.setText("‹  PREVIOUS");previous.setTextSize(12);previous.setAlpha(0.82f);previous.setFocusable(true);previous.setOnClickListener(v->switchLiveChannel(-1));channelNav.addView(previous,new LinearLayout.LayoutParams(dp(150),dp(48)));
-                Button next=new Button(this);next.setText("NEXT  ›");next.setTextSize(12);next.setAlpha(0.82f);next.setFocusable(true);next.setOnClickListener(v->switchLiveChannel(1));channelNav.addView(next,new LinearLayout.LayoutParams(dp(150),dp(48)));
-                android.widget.FrameLayout.LayoutParams navParams=new android.widget.FrameLayout.LayoutParams(-2,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);navParams.bottomMargin=dp(76);videoStage.addView(channelNav,navParams);
+                Button previous=new Button(this);previous.setText("‹  PREVIOUS");previous.setTextSize(12);previous.setAlpha(0.24f);previous.setFocusable(true);previous.setOnFocusChangeListener((v,focused)->previous.setAlpha(focused?0.95f:0.24f));previous.setOnClickListener(v->switchLiveChannel(-1));channelNav.addView(previous,new LinearLayout.LayoutParams(dp(150),dp(48)));
+                Button next=new Button(this);next.setText("NEXT  ›");next.setTextSize(12);next.setAlpha(0.24f);next.setFocusable(true);next.setOnFocusChangeListener((v,focused)->next.setAlpha(focused?0.95f:0.24f));next.setOnClickListener(v->switchLiveChannel(1));channelNav.addView(next,new LinearLayout.LayoutParams(dp(150),dp(48)));
+                android.widget.FrameLayout.LayoutParams navParams=new android.widget.FrameLayout.LayoutParams(-2,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);navParams.bottomMargin=dp(76);videoStage.addView(channelNav,navParams);channelNav.setVisibility(View.INVISIBLE);
                 final LinearLayout nav=channelNav;
                 playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);nav.setVisibility(controlVisibility);}));
             }
