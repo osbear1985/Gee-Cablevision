@@ -208,14 +208,13 @@ public class PlayerActivity extends AppCompatActivity {
         }catch(Exception ignored){return s;}
     }
     private boolean isLiveTvPlayback(){
-        String kind=getIntent().getStringExtra("kind");
-        if(kind!=null&&kind.trim().equalsIgnoreCase("Live TV"))return true;
-        if(urls==null||urls.isEmpty()||player==null)return false;
+        if(urls==null||urls.size()<2||player==null)return false;
         MediaItem current=player.getCurrentMediaItem();
         if(current==null||current.localConfiguration==null)return false;
         String currentUrl=current.localConfiguration.uri.toString();
         for(String candidate:urls)if(candidate!=null&&candidate.equals(currentUrl))return true;
-        return false;
+        String kind=getIntent().getStringExtra("kind");
+        return kind!=null&&kind.trim().equalsIgnoreCase("Live TV");
     }
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
@@ -271,7 +270,13 @@ public class PlayerActivity extends AppCompatActivity {
                 Button next=new Button(this);next.setText("NEXT  ›");next.setTextSize(12);next.setAlpha(0.24f);next.setFocusable(true);next.setOnFocusChangeListener((v,focused)->next.setAlpha(focused?0.95f:0.24f));next.setOnClickListener(v->switchLiveChannel(1));channelNav.addView(next,new LinearLayout.LayoutParams(dp(150),dp(48)));
                 android.widget.FrameLayout.LayoutParams navParams=new android.widget.FrameLayout.LayoutParams(-2,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);navParams.bottomMargin=dp(76);videoStage.addView(channelNav,navParams);channelNav.setVisibility(View.INVISIBLE);
                 final LinearLayout nav=channelNav;
-                playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);nav.setVisibility(controlVisibility);}));
+                playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{
+                    int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;
+                    aspectButton.setVisibility(controlVisibility);
+                    if(castButton!=null)castButton.setVisibility(controlVisibility);
+                    nav.setVisibility(controlVisibility);
+                }));
+                nav.setVisibility(playerView.isControllerFullyVisible()?View.VISIBLE:View.INVISIBLE);
             }
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
             if(isLiveTvPlayback()){buildLiveInfoOverlay(videoStage);showLiveInfoOverlay();}
