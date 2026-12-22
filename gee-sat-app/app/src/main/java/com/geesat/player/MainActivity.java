@@ -133,7 +133,10 @@ public class MainActivity extends AppCompatActivity {
     private void enableTvFocus(){
         if(prefs.getInt("device_mode",0)!=1)return;
         playlistManagerView.setFocusable(false);playlistManagerView.setFocusableInTouchMode(false);
+        playlistManagerView.setSmoothScrollingEnabled(true);
         root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        root.setOnFocusChangeListener((v,focused)->{if(focused)playlistManagerView.smoothScrollTo(0,0);});
+        attachPlaylistFocusScroll(root);
         View[] order={preferredXmltv,name,type,server,username,password};
         for(View v:order){v.setFocusable(true);v.setFocusableInTouchMode(true);v.setId(View.generateViewId());}
         for(int i=0;i<order.length;i++){
@@ -141,6 +144,20 @@ public class MainActivity extends AppCompatActivity {
             if(i<order.length-1){order[i].setNextFocusDownId(order[i+1].getId());order[i].setNextFocusRightId(order[i+1].getId());}
         }
         name.post(()->{if(name!=null)name.requestFocus();});
+    }
+    private void attachPlaylistFocusScroll(View view){
+        view.setOnFocusChangeListener((v,focused)->{
+            if(focused&&playlistManagerView!=null){
+                android.graphics.Rect rect=new android.graphics.Rect();
+                v.getDrawingRect(rect);
+                playlistManagerView.offsetDescendantRectToMyCoords(v,rect);
+                int top=Math.max(0,rect.top-36),bottom=rect.bottom+36;
+                int visibleTop=playlistManagerView.getScrollY(),visibleBottom=visibleTop+playlistManagerView.getHeight();
+                if(top<visibleTop)playlistManagerView.smoothScrollTo(0,top);
+                else if(bottom>visibleBottom)playlistManagerView.smoothScrollTo(0,bottom-playlistManagerView.getHeight());
+            }
+        });
+        if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)attachPlaylistFocusScroll(group.getChildAt(i));}
     }
     private void buildUi(){
         playlistManagerView=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);playlistManagerView.addView(root);setContentView(playlistManagerView);
