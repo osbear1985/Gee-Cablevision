@@ -237,8 +237,12 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     private String buildM3uPlusUrl(String serverAddress,String userValue,String passValue,String output)throws Exception{
-        String base=serverAddress.trim().replaceAll("/+$","");
-        if(base.toLowerCase(Locale.ROOT).endsWith("/get.php"))base=base.substring(0,base.length()-8).replaceAll("/+$","");
+        String entered=serverAddress.trim();
+        // If the user pasted the complete working M3U Plus URL, preserve it exactly.
+        // Rebuilding it would append a second /get.php query and break the playlist request.
+        String lower=entered.toLowerCase(Locale.ROOT);
+        if(lower.contains("/get.php?")||lower.endsWith("/get.php"))return entered;
+        String base=entered.replaceAll("/+$","");
         return base+"/get.php?username="+enc(userValue)+"&password="+enc(passValue)+"&type=m3u_plus&output="+enc(output);
     }
     private void clearPlaylistEditor(){name.setText("");server.setText("");username.setText("");password.setText("");type.setSelection(0);}
