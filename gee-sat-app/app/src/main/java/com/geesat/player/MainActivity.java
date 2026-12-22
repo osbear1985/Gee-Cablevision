@@ -37,6 +37,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     public static ExoPlayer sharedPlayer;
+    public static androidx.media3.cast.CastPlayer sharedCastPlayer;
     private PlayerView browsePlayerView;
     private LinearLayout browsePanel;
     private int browsePreviewHeight=280;
