@@ -1,6 +1,8 @@
 package com.geesat.player;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
@@ -38,6 +40,9 @@ public class PlayerActivity extends AppCompatActivity {
     private PlayerView playerView;
     private ImageButton aspectButton;
     private MediaRouteButton castButton;
+    private TextView liveInfoText;
+    private final Handler liveInfoHandler=new Handler(Looper.getMainLooper());
+    private final Runnable hideLiveInfo=()->{if(liveInfoText!=null)liveInfoText.animate().alpha(0f).setDuration(450).start();};
     private int aspectMode=0;
     private final String[] aspectNames={"Best Fit","Fit Screen","Fill","16:9","4:3","Center"};
     private GestureDetector channelGestureDetector;
@@ -73,12 +78,12 @@ public class PlayerActivity extends AppCompatActivity {
                 return false;
             }
         });
-        playerView.setOnTouchListener((v,event)->{channelGestureDetector.onTouchEvent(event);return false;});
+        playerView.setOnTouchListener((v,event)->{channelGestureDetector.onTouchEvent(event);if(event.getAction()==MotionEvent.ACTION_DOWN&&screen==0&&"Live TV".equals(getIntent().getStringExtra("kind")))showLiveInfoOverlay();return false;});
         if(!fromBrowse){
             if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
                 selectedChannel=Math.max(0,Math.min(selectedChannel,urls.size()-1));
                 String selectedUrl=urls.get(selectedChannel);
-                MediaItem.Builder mb=new MediaItem.Builder().setUri(selectedUrl);
+                MediaItem.Builder mb=liveMediaItem(selectedUrl);
                 if(titles!=null&&selectedChannel<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(selectedChannel)).build());
                 player.setMediaItem(mb.build());
             }else if(url!=null&&!url.isEmpty())player.setMediaItem(MediaItem.fromUri(url));
@@ -165,10 +170,10 @@ public class PlayerActivity extends AppCompatActivity {
         int next=(selectedChannel+direction+urls.size())%urls.size();
         selectedChannel=next;
         String channelUrl=urls.get(next);
-        MediaItem.Builder mb=new MediaItem.Builder().setUri(channelUrl);
+        MediaItem.Builder mb=liveMediaItem(channelUrl);
         if(titles!=null&&next<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(next)).build());
         player.setMediaItem(mb.build());player.prepare();player.play();
-        if(screen!=0)showScreen();
+        if(screen!=0)showScreen();else showLiveInfoOverlay();
     }
     private long epoch(JSONObject o,String primary,String fallback){
         Object value=o.opt(primary);if(value==null||value==JSONObject.NULL)value=o.opt(fallback);if(value==null||value==JSONObject.NULL)return 0;
@@ -207,7 +212,9 @@ public class PlayerActivity extends AppCompatActivity {
                 aspectButton.setVisibility(controlVisibility);
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
-            root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
+            root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
+            if("Live TV".equals(getIntent().getStringExtra("kind"))){buildLiveInfoOverlay(videoStage);showLiveInfoOverlay();}
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,280));
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
@@ -224,6 +231,44 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);root.addView(timeline,new LinearLayout.LayoutParams(-1,0,1));buildTimeline(timeline);
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("SETTINGS");settings.setTextSize(10);settings.setOnClickListener(v->manageCategories());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
+    }
+    private MediaItem.Builder liveMediaItem(String url){
+        MediaItem.Builder builder=new MediaItem.Builder().setUri(url);
+        String path="";
+        try{path=android.net.Uri.parse(url).getPath();}catch(Exception ignored){}
+        if(path!=null){
+            String lower=path.toLowerCase(Locale.ROOT);
+            if(lower.endsWith(".m3u8"))builder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
+            else if(lower.endsWith(".mpd"))builder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_MPD);
+        }
+        return builder;
+    }
+    private void buildLiveInfoOverlay(android.widget.FrameLayout stage){
+        liveInfoText=new TextView(this);
+        liveInfoText.setTextColor(Color.WHITE);liveInfoText.setTextSize(15f);
+        liveInfoText.setPadding(dp(22),dp(14),dp(22),dp(14));
+        liveInfoText.setMaxLines(5);liveInfoText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xD9000000,0xE6000000}));
+        liveInfoText.setClickable(false);liveInfoText.setFocusable(false);liveInfoText.setAlpha(0f);
+        android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(-1,dp(154),Gravity.BOTTOM);
+        stage.addView(liveInfoText,lp);
+        liveInfoText.bringToFront();
+    }
+    private void showLiveInfoOverlay(){
+        if(liveInfoText==null||!"Live TV".equals(getIntent().getStringExtra("kind")))return;
+        liveInfoHandler.removeCallbacks(hideLiveInfo);
+        MainActivity.EpgProgram program=currentProgram();
+        StringBuilder info=new StringBuilder(currentTitle());
+        if(program!=null){
+            info.append("\n").append(time(program.start)).append(" – ").append(time(program.end)).append("   NOW");
+            info.append("\n").append(program.title);
+            if(program.description!=null&&!program.description.trim().isEmpty())info.append("\n").append(program.description.trim());
+            MainActivity.EpgProgram next=nextProgram(program);
+            if(next!=null)info.append("\nNEXT  ").append(time(next.start)).append("  ").append(next.title);
+        }else info.append("\nProgram information unavailable");
+        liveInfoText.setText(info.toString());
+        liveInfoText.setAlpha(1f);
+        liveInfoHandler.postDelayed(hideLiveInfo,6000);
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private void cycleAspectRatio(){
@@ -300,7 +345,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else if(fromBrowse){finish();}else{screen=1;showScreen();}}
-    @Override protected void onDestroy(){epgExecutor.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){liveInfoHandler.removeCallbacks(hideLiveInfo);epgExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onStop(){super.onStop();
         // Keep the shared player alive while the user browses other Gee Sat sections.
         // The next PlayerActivity replaces the media item or live-channel queue.
