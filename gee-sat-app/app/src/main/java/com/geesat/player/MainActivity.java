@@ -64,6 +64,8 @@ public class MainActivity extends AppCompatActivity {
     private ScrollView playlistManagerView;
     private EditText name, server, username, password, preferredXmltv;
     private Spinner type;
+    private Button savePlaylistButton;
+    private int editingPlaylistIndex=-1;
     private SharedPreferences prefs;
     private Playlist currentPlaylist;
     private ArrayList<Stream> currentStreams;
@@ -155,9 +157,10 @@ public class MainActivity extends AppCompatActivity {
         server=field("Server URL or M3U playlist URL",false);addField(server);
         username=field("Username (Xtream only)",false);addField(username);
         password=field("Password (Xtream only)",true);addField(password);
-        Button add=button("ADD PLAYLIST");add.setOnClickListener(v->savePlaylist());root.addView(add,match(52));space(22);
+         savePlaylistButton=button("ADD PLAYLIST");savePlaylistButton.setOnClickListener(v->savePlaylist());root.addView(savePlaylistButton,match(52));space(22);
         TextView sh=text("Your Playlists",21,Color.WHITE);sh.setTypeface(null,1);root.addView(sh);space(8);
         savedBox=new LinearLayout(this);savedBox.setOrientation(LinearLayout.VERTICAL);root.addView(savedBox);
+        Button cancelEdit=button("CANCEL EDIT");cancelEdit.setTextSize(12);cancelEdit.setTextColor(Color.WHITE);cancelEdit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff40516a));cancelEdit.setOnClickListener(v->cancelPlaylistEdit());root.addView(cancelEdit,match(44));
         TextView note=text("Add an Xtream Codes server or an M3U playlist URL. Saved playlists remain on this device.",12,0xff9ba9ba);note.setPadding(0,20,0,0);root.addView(note);
         ImageView theater=new ImageView(this);theater.setImageResource(R.drawable.playlist_theater);theater.setScaleType(ImageView.ScaleType.CENTER_CROP);theater.setContentDescription("Gee Sat home theater background");LinearLayout.LayoutParams theaterParams=new LinearLayout.LayoutParams(-1,260);theaterParams.topMargin=18;root.addView(theater,theaterParams);
         enableTvFocus();
@@ -177,8 +180,29 @@ public class MainActivity extends AppCompatActivity {
         if(n.isEmpty())n="Playlist "+(playlists.size()+1);
         if(!(s.startsWith("http://")||s.startsWith("https://"))){toast("Enter a complete URL beginning with http:// or https://");return;}
         if(t.startsWith("Xtream")&&(u.isEmpty()||p.isEmpty())){toast("Enter the Xtream username and password.");return;}
-        playlists.add(new Playlist(n,t,s,u,p));persist();renderSaved();name.setText("");server.setText("");username.setText("");password.setText("");toast("Playlist added.");
+        Playlist updated=new Playlist(n,t,s,u,p);
+        if(editingPlaylistIndex>=0&&editingPlaylistIndex<playlists.size()){
+            playlists.set(editingPlaylistIndex,updated);
+            editingPlaylistIndex=-1;
+            savePlaylistButton.setText("ADD PLAYLIST");
+            persist();renderSaved();clearPlaylistEditor();
+            toast("Playlist changes saved.");
+        }else{
+            playlists.add(updated);persist();renderSaved();clearPlaylistEditor();toast("Playlist added.");
+        }
     }
+    private void clearPlaylistEditor(){name.setText("");server.setText("");username.setText("");password.setText("");type.setSelection(0);}
+    private void beginEditPlaylist(int index){
+        if(index<0||index>=playlists.size())return;
+        Playlist selected=playlists.get(index);editingPlaylistIndex=index;
+        name.setText(selected.name);server.setText(selected.server);username.setText(selected.user);password.setText(selected.pass);
+        type.setSelection(selected.type.startsWith("Xtream")?0:1);
+        savePlaylistButton.setText("SAVE CHANGES");
+        playlistManagerView.post(()->playlistManagerView.smoothScrollTo(0,0));
+        name.requestFocus();
+        toast("Edit the details above, then select SAVE CHANGES. Use Cancel Edit to leave unchanged.");
+    }
+    private void cancelPlaylistEdit(){editingPlaylistIndex=-1;savePlaylistButton.setText("ADD PLAYLIST");clearPlaylistEditor();toast("Playlist edit cancelled.");}
     private void restore(){try{JSONArray a=new JSONArray(prefs.getString("items","[]"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);playlists.add(new Playlist(o.optString("name"),o.optString("type"),o.optString("server"),o.optString("user"),o.optString("pass")));}}catch(Exception ignored){}renderSaved();}
     private void persist(){try{JSONArray a=new JSONArray();for(Playlist p:playlists)a.put(p.json());prefs.edit().putString("items",a.toString()).apply();}catch(Exception ignored){}}
     private void renderSaved(){
@@ -191,8 +215,8 @@ public class MainActivity extends AppCompatActivity {
             TextView label=text(p.name+"\n"+(p.type.startsWith("Xtream")?"Xtream Codes":"M3U playlist"),15,Color.WHITE); label.setTypeface(null,1); card.addView(label,match(-2));
             LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.CENTER_VERTICAL); card.addView(actions,match(48));
             Button open=button("OPEN"); open.setTextSize(12); LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,44,1); op.rightMargin=5; actions.addView(open,op); styleTvAction(open); open.setOnClickListener(v->loadPlaylist(playlists.get(index)));
-            Button edit=button("EDIT"); edit.setTextSize(12); edit.setTextColor(Color.WHITE); edit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff40516a)); LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,44,1); ep.rightMargin=5; actions.addView(edit,ep); styleTvAction(edit); edit.setOnClickListener(v->{Playlist selected=playlists.get(index);name.setText(selected.name);server.setText(selected.server);username.setText(selected.user);password.setText(selected.pass);type.setSelection(selected.type.startsWith("Xtream")?0:1);name.requestFocus();name.postDelayed(()->{InputMethodManager imm=(InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);if(imm!=null)imm.showSoftInput(name,InputMethodManager.SHOW_IMPLICIT);},180);toast("Edit the details above, then tap SAVE CHANGES.");});
-            Button del=button("REMOVE"); del.setTextSize(12); del.setTextColor(Color.WHITE); del.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff713b48)); actions.addView(del,new LinearLayout.LayoutParams(0,44,1)); styleTvAction(del); del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Remove "+p.name+"?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{playlists.remove(index);persist();renderSaved();}).show());
+            Button edit=button("EDIT"); edit.setTextSize(12); edit.setTextColor(Color.WHITE); edit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff40516a)); LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,44,1); ep.rightMargin=5; actions.addView(edit,ep); styleTvAction(edit); edit.setOnClickListener(v->beginEditPlaylist(index));
+            Button del=button("REMOVE"); del.setTextSize(12); del.setTextColor(Color.WHITE); del.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff713b48)); actions.addView(del,new LinearLayout.LayoutParams(0,44,1)); styleTvAction(del); del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Remove "+p.name+"?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{playlists.remove(index);if(editingPlaylistIndex==index)cancelPlaylistEdit();else if(editingPlaylistIndex>index)editingPlaylistIndex--;persist();renderSaved();}).show());
         }
     }
     private void styleTvAction(Button b){
