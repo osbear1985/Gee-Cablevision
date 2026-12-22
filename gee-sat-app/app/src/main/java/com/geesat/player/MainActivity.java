@@ -62,7 +62,7 @@ public class MainActivity extends AppCompatActivity {
     private final ArrayList<Playlist> playlists=new ArrayList<>();
     private LinearLayout root, savedBox;
     private ScrollView playlistManagerView;
-    private EditText name, server, username, password, preferredXmltv;
+    private EditText name, server, username, password, preferredXmltv, preferredXmltvServer, preferredXmltvUser, preferredXmltvPass;
     private Spinner type;
     private Button savePlaylistButton;
     private int editingPlaylistIndex=-1;
