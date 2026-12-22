@@ -437,6 +437,7 @@ public class MainActivity extends AppCompatActivity {
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();
         sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();
+        Intent playback=new Intent(this,PlayerActivity.class);playback.putExtra("keep_existing",true);playback.putExtra("kind",activeBrowseSection);playback.putExtra("url",url);startActivity(playback);
     }
     private EpgProgram currentProgramForStream(Stream st){
         if(st==null)return null;
