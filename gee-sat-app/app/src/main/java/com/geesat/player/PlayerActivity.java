@@ -13,6 +13,7 @@ import android.content.SharedPreferences;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
+import androidx.media3.common.DeviceInfo;
 import androidx.media3.cast.CastPlayer;
 import com.google.android.gms.cast.framework.CastContext;
 import com.google.android.gms.cast.framework.CastButtonFactory;
@@ -44,6 +45,8 @@ public class PlayerActivity extends AppCompatActivity {
     private final Handler liveInfoHandler=new Handler(Looper.getMainLooper());
     private final Runnable hideLiveInfo=()->{if(liveInfoText!=null)liveInfoText.animate().alpha(0f).setDuration(450).start();};
     private int aspectMode=0;
+    private boolean remoteLiveHlsApplied=false;
+    private String originalLiveCastUrl=null;
     private final String[] aspectNames={"Best Fit","Fit Screen","Fill","16:9","4:3","Center"};
     private GestureDetector channelGestureDetector;
     private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
@@ -67,6 +70,29 @@ public class PlayerActivity extends AppCompatActivity {
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new androidx.media3.exoplayer.ExoPlayer.Builder(getApplicationContext()).build();
         if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer.Builder(this).setLocalPlayer(MainActivity.sharedPlayer).build();
         player=MainActivity.sharedCastPlayer;
+        player.addListener(new Player.Listener(){
+            @Override public void onDeviceInfoChanged(DeviceInfo deviceInfo){
+                boolean remote=deviceInfo.playbackType==DeviceInfo.PLAYBACK_TYPE_REMOTE;
+                if(!"Live TV".equals(getIntent().getStringExtra("kind")))return;
+                MediaItem current=player.getCurrentMediaItem();
+                if(current==null||current.localConfiguration==null)return;
+                String currentUrl=current.localConfiguration.uri.toString();
+                if(remote&&!remoteLiveHlsApplied){
+                    String hls=asLiveHlsUrl(currentUrl);
+                    if(hls!=null&&!hls.equals(currentUrl)){
+                        originalLiveCastUrl=currentUrl;remoteLiveHlsApplied=true;
+                        MediaItem.Builder replacement=liveMediaItem(hls);
+                        if(current.mediaMetadata!=null)replacement.setMediaMetadata(current.mediaMetadata);
+                        player.setMediaItem(replacement.build());player.prepare();player.play();
+                    }
+                }else if(!remote&&remoteLiveHlsApplied&&originalLiveCastUrl!=null){
+                    String restore=originalLiveCastUrl;originalLiveCastUrl=null;remoteLiveHlsApplied=false;
+                    MediaItem.Builder replacement=liveMediaItem(restore);
+                    if(current.mediaMetadata!=null)replacement.setMediaMetadata(current.mediaMetadata);
+                    player.setMediaItem(replacement.build());player.prepare();player.play();
+                }
+            }
+        });
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent event){return true;}
@@ -232,6 +258,17 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("SETTINGS");settings.setTextSize(10);settings.setOnClickListener(v->manageCategories());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
+    private String asLiveHlsUrl(String source){
+        try{
+            android.net.Uri uri=android.net.Uri.parse(source);
+            String path=uri.getPath();
+            if(path==null)return null;
+            String lower=path.toLowerCase(Locale.ROOT);
+            if(!lower.endsWith(".ts"))return null;
+            String hlsPath=path.substring(0,path.length()-3)+".m3u8";
+            return uri.buildUpon().path(hlsPath).build().toString();
+        }catch(Exception ignored){return null;}
+    }
     private MediaItem.Builder liveMediaItem(String url){
         MediaItem.Builder builder=new MediaItem.Builder().setUri(url);
         String path="";
@@ -324,7 +361,7 @@ public class PlayerActivity extends AppCompatActivity {
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
-            row.setOnClickListener(v->{selectedChannel=index;if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=new MediaItem.Builder().setUri(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
+            row.setOnClickListener(v->{selectedChannel=index;if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
         }
         loadingGuide=false;
     }
