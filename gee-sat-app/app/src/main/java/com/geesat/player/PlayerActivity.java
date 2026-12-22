@@ -12,7 +12,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.cast.CastPlayer;
-import androidx.media3.cast.MediaRouteButtonViewProvider;
+import com.google.android.gms.cast.framework.CastContext;
+import com.google.android.gms.cast.framework.CastButtonFactory;
+import androidx.mediarouter.app.MediaRouteButton;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
@@ -57,7 +59,7 @@ public class PlayerActivity extends AppCompatActivity {
         prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new androidx.media3.exoplayer.ExoPlayer.Builder(getApplicationContext()).build();
-        if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer.Builder(this).setLocalPlayer(MainActivity.sharedPlayer).build();
+        if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer(CastContext.getSharedInstance(this),MainActivity.sharedPlayer);
         player=MainActivity.sharedCastPlayer;
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
@@ -186,10 +188,11 @@ public class PlayerActivity extends AppCompatActivity {
         if(screen==0){
             android.widget.FrameLayout videoStage=new android.widget.FrameLayout(this);
             videoStage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            if(prefs.getInt("device_mode",0)==0){MediaRouteButton castButton=new MediaRouteButton(this);android.widget.FrameLayout.LayoutParams castParams=new android.widget.FrameLayout.LayoutParams(48,48,Gravity.TOP|Gravity.RIGHT);castParams.setMargins(0,12,66,0);videoStage.addView(castButton,castParams);CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);castButton.setAlpha(0.48f);castButton.setContentDescription("Cast to Google TV or Chromecast");}
             aspectButton=new ImageButton(this);aspectButton.setImageResource(android.R.drawable.ic_menu_crop);aspectButton.setColorFilter(0xCCFFFFFF);aspectButton.setBackgroundColor(Color.TRANSPARENT);aspectButton.setAlpha(0.48f);aspectButton.setContentDescription("Change aspect ratio");aspectButton.setPadding(10,10,10,10);
             android.widget.FrameLayout.LayoutParams aspectParams=new android.widget.FrameLayout.LayoutParams(48,48,Gravity.TOP|Gravity.RIGHT);aspectParams.setMargins(0,12,14,0);videoStage.addView(aspectButton,aspectParams);
             aspectButton.setOnClickListener(v->cycleAspectRatio());
-            playerView.setControllerVisibilityListener(visibility->aspectButton.setVisibility(visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE));
+            playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->aspectButton.setVisibility(visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE)));
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,280));
@@ -208,7 +211,6 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("SETTINGS");settings.setTextSize(10);settings.setOnClickListener(v->manageCategories());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
-    @Override protected void onStart(){super.onStart();if(playerView!=null)playerView.setMediaRouteButtonViewProvider(new MediaRouteButtonViewProvider());}
     private void cycleAspectRatio(){
         aspectMode=(aspectMode+1)%aspectNames.length;
         View content=playerView.findViewById(androidx.media3.ui.R.id.exo_content_frame);
