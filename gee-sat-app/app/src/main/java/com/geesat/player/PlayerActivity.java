@@ -72,7 +72,20 @@ public class PlayerActivity extends AppCompatActivity {
         player=MainActivity.sharedCastPlayer;
         player.addListener(new Player.Listener(){
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error){
-                runOnUiThread(()->Toast.makeText(PlayerActivity.this,"Playback failed: "+String.valueOf(error.errorCode)+" — "+(error.getMessage()==null?"Check stream URL, provider access, or format.":error.getMessage()),Toast.LENGTH_LONG).show());
+                String detail=error.getMessage()==null?"":error.getMessage();
+                Throwable cause=error.getCause();
+                while(cause!=null){
+                    String causeText=cause.getClass().getSimpleName()+": "+String.valueOf(cause.getMessage());
+                    try{
+                        java.lang.reflect.Field responseField=cause.getClass().getField("responseCode");
+                        int responseCode=responseField.getInt(cause);
+                        causeText="HTTP "+responseCode+" — "+causeText;
+                    }catch(Exception ignored){}
+                    if(!causeText.trim().isEmpty())detail=detail.isEmpty()?causeText:detail+" | "+causeText;
+                    cause=cause.getCause();
+                }
+                final String diagnostic=detail.isEmpty()?"No server response details were provided.":detail;
+                runOnUiThread(()->Toast.makeText(PlayerActivity.this,"Playback failed ("+error.errorCode+"): "+diagnostic,Toast.LENGTH_LONG).show());
             }
             @Override public void onDeviceInfoChanged(DeviceInfo deviceInfo){
                 boolean remote=deviceInfo.playbackType==DeviceInfo.PLAYBACK_TYPE_REMOTE;
