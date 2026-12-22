@@ -166,7 +166,11 @@ public class MainActivity extends AppCompatActivity {
         Button device=button("DEVICE OPTION: "+(prefs.getInt("device_mode",0)==1?"TV":"MOBILE")+"  •  CHANGE");device.setTextSize(12);LinearLayout.LayoutParams dp=match(44);dp.topMargin=10;root.addView(device,dp);device.setOnClickListener(v->showDeviceOption(false));
         space(14);TextView guideHeading=text("Preferred XMLTV Guide",19,Color.WHITE);guideHeading.setTypeface(null,1);root.addView(guideHeading);
         TextView guideNote=text("Use one XMLTV guide across your playlists. Gee Sat tries this guide first and falls back to each playlist’s own guide if it cannot load.",12,0xff9ba9ba);guideNote.setPadding(0,4,0,4);root.addView(guideNote);
-        preferredXmltv=field("XMLTV URL (http:// or https://)",false);preferredXmltv.setText(prefs.getString("preferred_xmltv_url",""));addField(preferredXmltv);
+        preferredXmltvServer=field("XMLTV server address (example: http://server:8080)",false);addField(preferredXmltvServer);
+        preferredXmltvUser=field("XMLTV username",false);addField(preferredXmltvUser);
+        preferredXmltvPass=field("XMLTV password",true);addField(preferredXmltvPass);
+        TextView xmltvFormat=text("Gee Sat will build /xmltv.php?username=...&password=... automatically. You can also paste a complete XMLTV URL below.",11,0xff9ba9ba);root.addView(xmltvFormat);
+        preferredXmltv=field("Or paste complete XMLTV URL",false);preferredXmltv.setText(prefs.getString("preferred_xmltv_url",""));addField(preferredXmltv);
         Button saveGuide=button("SAVE PREFERRED GUIDE");saveGuide.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuide,match(48));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
@@ -198,6 +202,16 @@ public class MainActivity extends AppCompatActivity {
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(BG);b.setTextSize(14);b.setTypeface(null,1);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(MINT));return b;}
     private void savePreferredXmltv(){
         String address=preferredXmltv.getText().toString().trim();
+        String base=preferredXmltvServer.getText().toString().trim();
+        String userValue=preferredXmltvUser.getText().toString().trim();
+        String passValue=preferredXmltvPass.getText().toString();
+        if(!base.isEmpty()||!userValue.isEmpty()||!passValue.isEmpty()){
+            if(!(base.startsWith("http://")||base.startsWith("https://"))){toast("Enter an XMLTV server address beginning with http:// or https://.");return;}
+            if(userValue.isEmpty()||passValue.isEmpty()){toast("Enter the XMLTV username and password.");return;}
+            base=base.replaceAll("/+$","");
+            if(base.toLowerCase(Locale.ROOT).endsWith("/xmltv.php"))base=base.substring(0,base.length()-9).replaceAll("/+$","");
+            address=base+"/xmltv.php?username="+enc(userValue)+"&password="+enc(passValue);
+        }
         if(!address.isEmpty()&&!(address.startsWith("http://")||address.startsWith("https://"))){toast("Enter a complete XMLTV URL beginning with http:// or https://, or leave it blank.");return;}
         prefs.edit().putString("preferred_xmltv_url",address).apply();
         toast(address.isEmpty()?"Preferred XMLTV guide cleared.":"Preferred XMLTV guide saved.");
