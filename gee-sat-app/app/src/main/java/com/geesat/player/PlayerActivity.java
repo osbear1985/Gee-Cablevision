@@ -10,7 +10,10 @@ import android.widget.*;
 import android.content.SharedPreferences;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.MediaItem;
-import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.common.Player;
+import androidx.media3.cast.CastPlayer;
+import androidx.media3.cast.MediaRouteButtonViewProvider;
+import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,8 +32,11 @@ import java.util.concurrent.Executors;
 
 public class PlayerActivity extends AppCompatActivity {
     private boolean fromBrowse=false;
-    private ExoPlayer player;
+    private CastPlayer player;
     private PlayerView playerView;
+    private ImageButton aspectButton;
+    private int aspectMode=0;
+    private final String[] aspectNames={"Best Fit","Fit Screen","Fill","16:9","4:3","Center"};
     private GestureDetector channelGestureDetector;
     private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
     private int screen=0;
@@ -50,8 +56,9 @@ public class PlayerActivity extends AppCompatActivity {
         selectedChannel=getIntent().getIntExtra("channel_index",0);
         prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
-        player=MainActivity.sharedPlayer;
+        if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new androidx.media3.exoplayer.ExoPlayer.Builder(getApplicationContext()).build();
+        if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer.Builder(this).setLocalPlayer(MainActivity.sharedPlayer).build();
+        player=MainActivity.sharedCastPlayer;
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent event){return true;}
@@ -176,7 +183,14 @@ public class PlayerActivity extends AppCompatActivity {
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0x44000000);stage.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(stage);
         detachPlayerView();
-        if(screen==0){root.addView(playerView,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
+        if(screen==0){
+            android.widget.FrameLayout videoStage=new android.widget.FrameLayout(this);
+            videoStage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            aspectButton=new ImageButton(this);aspectButton.setImageResource(android.R.drawable.ic_menu_crop);aspectButton.setColorFilter(0xCCFFFFFF);aspectButton.setBackgroundColor(Color.TRANSPARENT);aspectButton.setAlpha(0.48f);aspectButton.setContentDescription("Change aspect ratio");aspectButton.setPadding(10,10,10,10);
+            android.widget.FrameLayout.LayoutParams aspectParams=new android.widget.FrameLayout.LayoutParams(48,48,Gravity.TOP|Gravity.RIGHT);aspectParams.setMargins(0,12,14,0);videoStage.addView(aspectButton,aspectParams);
+            aspectButton.setOnClickListener(v->cycleAspectRatio());
+            playerView.setControllerVisibilityListener(visibility->aspectButton.setVisibility(visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE));
+            root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,280));
         LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
@@ -193,6 +207,23 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);root.addView(timeline,new LinearLayout.LayoutParams(-1,0,1));buildTimeline(timeline);
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("SETTINGS");settings.setTextSize(10);settings.setOnClickListener(v->manageCategories());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
+    }
+    @Override protected void onStart(){super.onStart();if(playerView!=null)playerView.setMediaRouteButtonViewProvider(new MediaRouteButtonViewProvider());}
+    private void cycleAspectRatio(){
+        aspectMode=(aspectMode+1)%aspectNames.length;
+        View content=playerView.findViewById(androidx.media3.ui.R.id.exo_content_frame);
+        if(content instanceof AspectRatioFrameLayout){
+            AspectRatioFrameLayout frame=(AspectRatioFrameLayout)content;
+            frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            if(aspectMode==0){frame.setAspectRatio(0f);frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);}
+            else if(aspectMode==1){frame.setAspectRatio(0f);frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH);}
+            else if(aspectMode==2){frame.setAspectRatio(0f);frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);}
+            else if(aspectMode==3){frame.setAspectRatio(16f/9f);}
+            else if(aspectMode==4){frame.setAspectRatio(4f/3f);}
+            else {frame.setAspectRatio(0f);frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);}
+        }
+        if(aspectButton!=null)aspectButton.setContentDescription("Aspect ratio: "+aspectNames[aspectMode]);
+        Toast.makeText(this,aspectNames[aspectMode],Toast.LENGTH_SHORT).show();
     }
     private void openContentPicker(){String[] choices={"Live TV","Movies","Series","Favorites"};new android.app.AlertDialog.Builder(this).setTitle("Go to content").setItems(choices,(d,which)->{MainActivity.returnSection=choices[which]; finish();}).setNegativeButton("Cancel",null).show();}
     private void returnToSection(String section){MainActivity.returnSection=section;finish();}
