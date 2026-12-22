@@ -589,7 +589,18 @@ public class MainActivity extends AppCompatActivity {
     }
     private void loadArtwork(String address,ImageView view,String kind){
         if(address==null||address.trim().isEmpty()){view.setImageDrawable(null);return;}
-        view.setTag(address);io.execute(()->{try{HttpURLConnection con=(HttpURLConnection)new URL(address).openConnection();con.setConnectTimeout(10000);con.setReadTimeout(15000);con.setRequestProperty("User-Agent","GeeSat/1.0");Bitmap bitmap;try{bitmap=BitmapFactory.decodeStream(con.getInputStream());}finally{con.disconnect();}if(bitmap!=null)runOnUiThread(()->{if(address.equals(view.getTag()))view.setImageBitmap(bitmap);});}catch(Exception ignored){}});
+        view.setTag(address);io.execute(()->{try{
+            HttpURLConnection con=(HttpURLConnection)new URL(address).openConnection();con.setConnectTimeout(10000);con.setReadTimeout(15000);con.setRequestProperty("User-Agent","GeeSat/1.0");
+            Bitmap bitmap=null;
+            try{
+                java.io.InputStream input=con.getInputStream();
+                BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeStream(input,null,bounds);input.close();
+                int sample=1;while(bounds.outWidth/sample>192||bounds.outHeight/sample>256)sample*=2;
+                HttpURLConnection imageCon=(HttpURLConnection)new URL(address).openConnection();imageCon.setConnectTimeout(10000);imageCon.setReadTimeout(15000);imageCon.setRequestProperty("User-Agent","GeeSat/1.0");
+                try{BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=sample;opts.inPreferredConfig=Bitmap.Config.RGB_565;bitmap=BitmapFactory.decodeStream(imageCon.getInputStream(),null,opts);}finally{imageCon.disconnect();}
+            }finally{con.disconnect();}
+            if(bitmap!=null){Bitmap result=bitmap;runOnUiThread(()->{if(address.equals(view.getTag()))view.setImageBitmap(result);else result.recycle();});}
+        }catch(Exception ignored){}});
     }
     private ArrayList<Stream> groupM3uSeries(ArrayList<Stream> source){
         java.util.LinkedHashMap<String,Stream> folders=new java.util.LinkedHashMap<>();
