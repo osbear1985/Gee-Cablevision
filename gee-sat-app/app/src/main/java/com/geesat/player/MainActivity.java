@@ -57,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
     private final ArrayList<Playlist> playlists=new ArrayList<>();
     private LinearLayout root, savedBox;
     private ScrollView playlistManagerView;
-    private EditText name, server, username, password;
+    private EditText name, server, username, password, preferredXmltv;
     private Spinner type;
     private SharedPreferences prefs;
     private Playlist currentPlaylist;
@@ -88,6 +88,10 @@ public class MainActivity extends AppCompatActivity {
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.geesat_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setAdjustViewBounds(true);LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(-1,104);logoParams.bottomMargin=2;root.addView(logo,logoParams);
         TextView sub=text("PLAYLIST MANAGER",12,0xff9ba9ba);sub.setGravity(Gravity.CENTER);root.addView(sub);
         Button device=button("DEVICE OPTION: "+(prefs.getInt("device_mode",0)==1?"TV":"MOBILE")+"  •  CHANGE");device.setTextSize(12);LinearLayout.LayoutParams dp=match(44);dp.topMargin=10;root.addView(device,dp);device.setOnClickListener(v->showDeviceOption(false));
+        space(14);TextView guideHeading=text("Preferred XMLTV Guide",19,Color.WHITE);guideHeading.setTypeface(null,1);root.addView(guideHeading);
+        TextView guideNote=text("Use one XMLTV guide across your playlists. Gee Sat tries this guide first and falls back to each playlist’s own guide if it cannot load.",12,0xff9ba9ba);guideNote.setPadding(0,4,0,4);root.addView(guideNote);
+        preferredXmltv=field("XMLTV URL (http:// or https://)",false);preferredXmltv.setText(prefs.getString("preferred_xmltv_url",""));addField(preferredXmltv);
+        Button saveGuide=button("SAVE PREFERRED GUIDE");saveGuide.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuide,match(48));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
         type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));root.addView(type,new LinearLayout.LayoutParams(-1,52));
@@ -104,6 +108,12 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout.LayoutParams match(int h){return new LinearLayout.LayoutParams(-1,h);}
     private void space(int h){View v=new View(this);root.addView(v,match(h));}
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(BG);b.setTextSize(14);b.setTypeface(null,1);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(MINT));return b;}
+    private void savePreferredXmltv(){
+        String address=preferredXmltv.getText().toString().trim();
+        if(!address.isEmpty()&&!(address.startsWith("http://")||address.startsWith("https://"))){toast("Enter a complete XMLTV URL beginning with http:// or https://, or leave it blank.");return;}
+        prefs.edit().putString("preferred_xmltv_url",address).apply();
+        toast(address.isEmpty()?"Preferred XMLTV guide cleared.":"Preferred XMLTV guide saved.");
+    }
     private void savePlaylist(){
         String n=name.getText().toString().trim(),t=type.getSelectedItem().toString(),s=server.getText().toString().trim(),u=username.getText().toString().trim(),p=password.getText().toString();
         if(n.isEmpty())n="Playlist "+(playlists.size()+1);
@@ -136,7 +146,9 @@ public class MainActivity extends AppCompatActivity {
         loadXtreamSection(out,base,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,auth,"get_series_categories","get_series","Series","series");
-        String xmltv=base+"/xmltv.php?"+auth; try{loadXmltv(xmltv,out);}catch(Exception ignored){}
+        String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean preferredLoaded=false;
+        if(!preferred.isEmpty()){try{loadXmltv(preferred,out);preferredLoaded=true;}catch(Exception ignored){}}
+        if(!preferredLoaded)try{loadXmltv(xmltv,out);}catch(Exception ignored){}
         return out;
     }
     private void loadXtreamSection(ArrayList<Stream> out,String base,String auth,String catAction,String listAction,String kind,String path)throws Exception{
@@ -164,7 +176,9 @@ public class MainActivity extends AppCompatActivity {
                     int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;out.add(item);title="Channel";logo="";epgId="";}
             }
-            reader.close();if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);}catch(Exception ignored){}return out;
+            reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean preferredLoaded=false;
+            if(!preferred.isEmpty()){try{loadXmltv(preferred,out);preferredLoaded=true;}catch(Exception ignored){}}
+            if(!preferredLoaded&&!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);}catch(Exception ignored){}return out;
         }finally{c.disconnect();}
     }
     private long xmltvTime(String value){
