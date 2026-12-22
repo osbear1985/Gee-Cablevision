@@ -75,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind,seriesId,server,user,pass,artwork,epgId,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,streamBase,user,pass,artwork,epgId,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
     private void showDeviceOption(boolean firstRun){
@@ -208,17 +208,35 @@ public class MainActivity extends AppCompatActivity {
         io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
-        lastXtreamLoadError="";currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);ArrayList<Stream> out=new ArrayList<>();
-        loadXtreamSection(out,base,auth,"get_live_categories","get_live_streams","Live TV","live");
-        loadXtreamSection(out,base,auth,"get_vod_categories","get_vod_streams","Movies","movie");
-        loadXtreamSection(out,base,auth,"get_series_categories","get_series","Series","series");
+        lastXtreamLoadError="";currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);String streamBase=resolveXtreamStreamBase(base,auth);ArrayList<Stream> out=new ArrayList<>();
+        loadXtreamSection(out,base,streamBase,auth,"get_live_categories","get_live_streams","Live TV","live");
+        loadXtreamSection(out,base,streamBase,auth,"get_vod_categories","get_vod_streams","Movies","movie");
+        loadXtreamSection(out,base,streamBase,auth,"get_series_categories","get_series","Series","series");
         String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean preferredLoaded=false;
         if(!preferred.isEmpty()){try{loadXmltv(preferred,out);preferredLoaded=true;}catch(Exception ignored){}}
         if(!preferredLoaded)try{loadXmltv(xmltv,out);}catch(Exception ignored){}
         return out;
     }
+    private String resolveXtreamStreamBase(String base,String auth){
+        try{
+            JSONObject response=new JSONObject(get(base+"/player_api.php?"+auth));
+            JSONObject server=response.optJSONObject("server_info");
+            if(server==null)return base;
+            String host=server.optString("url","").trim();
+            if(host.isEmpty())return base;
+            String protocol=server.optString("server_protocol","").trim();
+            if(protocol.isEmpty())protocol=android.net.Uri.parse(base).getScheme();
+            if(protocol==null||protocol.isEmpty())protocol="http";
+            protocol=protocol.replace("://","").toLowerCase(Locale.ROOT);
+            String port=server.optString(protocol.equals("https")?"https_port":"port","").trim();
+            String origin=host.contains("://")?host:protocol+"://"+host;
+            android.net.Uri uri=android.net.Uri.parse(origin);
+            if(uri.getPort()<0&&!port.isEmpty()&&!port.equals("0"))origin=origin+":"+port;
+            return origin.replaceAll("/+$","");
+        }catch(Exception ignored){return base;}
+    }
     private String lastXtreamLoadError="";
-    private void loadXtreamSection(ArrayList<Stream> out,String base,String auth,String catAction,String listAction,String kind,String path)throws Exception{
+    private void loadXtreamSection(ArrayList<Stream> out,String base,String streamBase,String auth,String catAction,String listAction,String kind,String path)throws Exception{
         java.util.HashMap<String,String> names=new java.util.HashMap<>();
         // Category metadata is optional; some providers return an empty or unsupported category action.
         try{
@@ -228,7 +246,7 @@ public class MainActivity extends AppCompatActivity {
         // Fetch the actual stream list independently so a category error cannot hide working content.
         try{
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");if(id.isEmpty())continue;String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=base+"/"+path+"/"+enc(pUser())+"/"+enc(pPass())+"/"+id+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
+            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");if(id.isEmpty())continue;String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=streamBase+"/"+path+"/"+android.net.Uri.encode(pUser())+"/"+android.net.Uri.encode(pPass())+"/"+android.net.Uri.encode(id)+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.streamBase=streamBase;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
         }catch(Exception e){lastXtreamLoadError=kind+": "+e.getMessage();}
     }
     private String currentUser,currentPass;
@@ -536,7 +554,7 @@ public class MainActivity extends AppCompatActivity {
         ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Runnable render=()->{
             rows.removeAllViews();String key=(String)season.getSelectedItem();JSONArray list=episodes.optJSONArray(key);if(list==null)return;
-            for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=series.server+"/series/"+safeEncode(series.user)+"/"+safeEncode(series.pass)+"/"+id+"."+ext;
+            for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=(series.streamBase==null||series.streamBase.isEmpty()?series.server:series.streamBase)+"/series/"+android.net.Uri.encode(series.user)+"/"+android.net.Uri.encode(series.pass)+"/"+android.net.Uri.encode(id)+"."+ext;
                 TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->item.setBackground(focusBackground(focused)));rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
             }
         };
