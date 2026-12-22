@@ -224,7 +224,7 @@ public class MainActivity extends AppCompatActivity {
     private String buildM3uPlusUrl(String serverAddress,String userValue,String passValue)throws Exception{
         String base=serverAddress.trim().replaceAll("/+$","");
         if(base.toLowerCase(Locale.ROOT).endsWith("/get.php"))base=base.substring(0,base.length()-8).replaceAll("/+$","");
-        return base+"/get.php?username="+enc(userValue)+"&password="+enc(passValue)+"&type=m3u_plus&output=ts";
+        return base+"/get.php?username="+enc(userValue)+"&password="+enc(passValue)+"&type=m3u_plus";
     }
     private void clearPlaylistEditor(){name.setText("");server.setText("");username.setText("");password.setText("");type.setSelection(0);}
     private void beginEditPlaylist(int index){
