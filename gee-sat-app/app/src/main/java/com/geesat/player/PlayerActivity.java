@@ -141,6 +141,10 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
+        if(isLiveTvPlayback()){
+            playerView.setShowRewindButton(false);
+            playerView.setShowFastForwardButton(false);
+        }
         channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent event){return true;}
             @Override public boolean onFling(MotionEvent start,MotionEvent end,float velocityX,float velocityY){
@@ -286,12 +290,16 @@ public class PlayerActivity extends AppCompatActivity {
                 castButton.setAlpha(0.48f);
                 castButton.setContentDescription("Cast to Google TV or Chromecast");
             }
-            aspectButton=new ImageButton(this);aspectButton.setImageResource(android.R.drawable.ic_menu_crop);aspectButton.setColorFilter(0xCCFFFFFF);aspectButton.setBackgroundColor(Color.TRANSPARENT);aspectButton.setAlpha(0.48f);aspectButton.setContentDescription("Change aspect ratio");aspectButton.setPadding(10,10,10,10);
-            android.widget.FrameLayout.LayoutParams aspectParams=new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.RIGHT);aspectParams.setMargins(0,dp(24),dp(24),0);videoStage.addView(aspectButton,aspectParams);
-            aspectButton.setOnClickListener(v->cycleAspectRatio());
+            boolean phoneMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0;
+            aspectButton=null;
+            if(phoneMode){
+                aspectButton=new ImageButton(this);aspectButton.setImageResource(android.R.drawable.ic_menu_crop);aspectButton.setColorFilter(0xCCFFFFFF);aspectButton.setBackgroundColor(Color.TRANSPARENT);aspectButton.setAlpha(0.48f);aspectButton.setContentDescription("Change aspect ratio");aspectButton.setPadding(10,10,10,10);
+                android.widget.FrameLayout.LayoutParams aspectParams=new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.RIGHT);aspectParams.setMargins(0,dp(24),dp(24),0);videoStage.addView(aspectButton,aspectParams);
+                aspectButton.setOnClickListener(v->cycleAspectRatio());
+            }
             playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{
                 int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;
-                aspectButton.setVisibility(controlVisibility);
+                if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
             LinearLayout channelNav=null;
@@ -303,7 +311,7 @@ public class PlayerActivity extends AppCompatActivity {
                 final LinearLayout nav=channelNav;
                 playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{
                     int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;
-                    aspectButton.setVisibility(controlVisibility);
+                    if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);
                     if(castButton!=null)castButton.setVisibility(controlVisibility);
                     nav.setVisibility(controlVisibility);
                 }));
