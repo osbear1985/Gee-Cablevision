@@ -63,7 +63,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout root, savedBox;
     private ScrollView playlistManagerView;
     private EditText name, server, username, password, preferredXmltv, preferredXmltvServer, preferredXmltvUser, preferredXmltvPass;
-    private Spinner type;
+    private Spinner type, m3uOutput;
     private Button savePlaylistButton;
     private int editingPlaylistIndex=-1;
     private SharedPreferences prefs;
@@ -91,15 +91,13 @@ public class MainActivity extends AppCompatActivity {
     private TextView text(String s,int size,int color){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);return v;}
     private EditText field(String hint,boolean secret){
         EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);
-        e.setFocusable(true);e.setFocusableInTouchMode(true);e.setSelectAllOnFocus(false);e.setShowSoftInputOnFocus(true);
+        e.setFocusable(true);e.setFocusableInTouchMode(true);e.setSelectAllOnFocus(false);e.setShowSoftInputOnFocus(prefs==null||prefs.getInt("device_mode",0)!=1);
         if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         e.setBackground(focusBackground(false));
-        e.setOnFocusChangeListener((v,focused)->{
-            e.setBackground(focusBackground(focused));
-            if(focused&&prefs!=null&&prefs.getInt("device_mode",0)==1){
-                e.postDelayed(()->{if(e.hasFocus()){InputMethodManager imm=(InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);if(imm!=null)imm.showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);}},180);
-            }
-        });
+        e.setOnFocusChangeListener((v,focused)->e.setBackground(focusBackground(focused)));
+        if(prefs!=null&&prefs.getInt("device_mode",0)==1){
+            e.setOnClickListener(v->{e.setShowSoftInputOnFocus(true);InputMethodManager imm=(InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);if(imm!=null)imm.showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);});
+        }
         return e;
     }
     private GradientDrawable focusBackground(boolean focused){
@@ -121,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
                 if(focused instanceof EditText){
                     EditText edit=(EditText)focused;
                     edit.requestFocus();
+                    edit.setShowSoftInputOnFocus(true);
                     InputMethodManager imm=(InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
                     if(imm!=null)imm.showSoftInput(edit,InputMethodManager.SHOW_IMPLICIT);
                     return true;
@@ -175,6 +174,7 @@ public class MainActivity extends AppCompatActivity {
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
         type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));type.setFocusable(true);type.setFocusableInTouchMode(true);type.setBackground(focusBackground(false));type.setOnFocusChangeListener((v,f)->type.setBackground(focusBackground(f)));root.addView(type,new LinearLayout.LayoutParams(-1,52));
+        m3uOutput=new Spinner(this);m3uOutput.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MPEG-TS (.ts)","HLS (.m3u8)"}));m3uOutput.setSelection(0);root.addView(m3uOutput,new LinearLayout.LayoutParams(-1,48));
         server=field("Server URL or M3U playlist URL",false);addField(server);
         username=field("Username",false);addField(username);
         password=field("Password",true);addField(password);
@@ -182,6 +182,7 @@ public class MainActivity extends AppCompatActivity {
             public void onNothingSelected(android.widget.AdapterView<?> parent){}
             public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){
                 boolean m3u=position==1;
+                m3uOutput.setVisibility(m3u?View.VISIBLE:View.GONE);
                 server.setHint(m3u?"Server address (example: http://server:8080)":"Xtream server URL");
                 username.setHint(m3u?"M3U username":"Username (Xtream)");
                 password.setHint(m3u?"M3U password":"Password (Xtream)");
@@ -222,7 +223,7 @@ public class MainActivity extends AppCompatActivity {
         if(!(s.startsWith("http://")||s.startsWith("https://"))){toast("Enter a server address beginning with http:// or https://");return;}
         if(u.isEmpty()||p.isEmpty()){toast("Enter the username and password.");return;}
         if(t.startsWith("M3U")){
-            try{s=buildM3uPlusUrl(s,u,p);}catch(Exception e){toast("Could not build M3U URL: "+e.getMessage());return;}
+            try{s=buildM3uPlusUrl(s,u,p,m3uOutput.getSelectedItemPosition()==1?"m3u8":"ts");}catch(Exception e){toast("Could not build M3U URL: "+e.getMessage());return;}
         }
         Playlist updated=new Playlist(n,t,s,u,p);
         if(editingPlaylistIndex>=0&&editingPlaylistIndex<playlists.size()){
@@ -235,10 +236,10 @@ public class MainActivity extends AppCompatActivity {
             playlists.add(updated);persist();renderSaved();clearPlaylistEditor();toast("Playlist added.");
         }
     }
-    private String buildM3uPlusUrl(String serverAddress,String userValue,String passValue)throws Exception{
+    private String buildM3uPlusUrl(String serverAddress,String userValue,String passValue,String output)throws Exception{
         String base=serverAddress.trim().replaceAll("/+$","");
         if(base.toLowerCase(Locale.ROOT).endsWith("/get.php"))base=base.substring(0,base.length()-8).replaceAll("/+$","");
-        return base+"/get.php?username="+enc(userValue)+"&password="+enc(passValue)+"&type=m3u_plus";
+        return base+"/get.php?username="+enc(userValue)+"&password="+enc(passValue)+"&type=m3u_plus&output="+enc(output);
     }
     private void clearPlaylistEditor(){name.setText("");server.setText("");username.setText("");password.setText("");type.setSelection(0);}
     private void beginEditPlaylist(int index){
