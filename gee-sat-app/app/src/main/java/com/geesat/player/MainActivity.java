@@ -248,7 +248,9 @@ public class MainActivity extends AppCompatActivity {
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
             for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");if(id.isEmpty())continue;String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=streamBase+"/"+path+"/"+android.net.Uri.encode(pUser())+"/"+android.net.Uri.encode(pPass())+"/"+android.net.Uri.encode(id)+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.streamBase=streamBase;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
         }catch(Exception e){
-            String sectionError=kind+": "+e.getMessage();
+            android.net.Uri apiUri=android.net.Uri.parse(base+"/player_api.php");
+            String safeApi=apiUri.getScheme()+"://"+apiUri.getHost()+(apiUri.getPort()<0?"":":"+apiUri.getPort())+apiUri.getPath();
+            String sectionError=kind+": "+e.getMessage()+" ["+safeApi+"?action="+listAction+"]";
             lastXtreamLoadError=lastXtreamLoadError.isEmpty()?sectionError:lastXtreamLoadError+" | "+sectionError;
         }
     }
