@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         if(prefs!=null&&prefs.getInt("device_mode",0)==1&&event.getAction()==KeyEvent.ACTION_DOWN){
             int key=event.getKeyCode();
-            View[] order={preferredXmltv,name,type,server,username,password};
+            View[] order={name,type,server,username,password,preferredXmltv};
             View focused=getCurrentFocus();
             int index=-1;
             for(int i=0;i<order.length;i++)if(order[i]==focused){index=i;break;}
@@ -138,7 +138,7 @@ public class MainActivity extends AppCompatActivity {
             if(i>0){order[i].setNextFocusUpId(order[i-1].getId());order[i].setNextFocusLeftId(order[i-1].getId());}
             if(i<order.length-1){order[i].setNextFocusDownId(order[i+1].getId());order[i].setNextFocusRightId(order[i+1].getId());}
         }
-        preferredXmltv.post(()->{if(preferredXmltv!=null)preferredXmltv.requestFocus();});
+        name.post(()->{if(name!=null)name.requestFocus();});
     }
     private void buildUi(){
         playlistManagerView=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);playlistManagerView.addView(root);setContentView(playlistManagerView);
