@@ -238,6 +238,15 @@ public class PlayerActivity extends AppCompatActivity {
                 aspectButton.setVisibility(controlVisibility);
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
+            LinearLayout channelNav=null;
+            if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&urls.size()>1){
+                channelNav=new LinearLayout(this);channelNav.setGravity(Gravity.CENTER);channelNav.setOrientation(LinearLayout.HORIZONTAL);channelNav.setBackgroundColor(0x66000000);
+                Button previous=new Button(this);previous.setText("‹  PREVIOUS");previous.setTextSize(12);previous.setAlpha(0.82f);previous.setFocusable(true);previous.setOnClickListener(v->switchLiveChannel(-1));channelNav.addView(previous,new LinearLayout.LayoutParams(dp(150),dp(48)));
+                Button next=new Button(this);next.setText("NEXT  ›");next.setTextSize(12);next.setAlpha(0.82f);next.setFocusable(true);next.setOnClickListener(v->switchLiveChannel(1));channelNav.addView(next,new LinearLayout.LayoutParams(dp(150),dp(48)));
+                android.widget.FrameLayout.LayoutParams navParams=new android.widget.FrameLayout.LayoutParams(-2,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);navParams.bottomMargin=dp(76);videoStage.addView(channelNav,navParams);
+                final LinearLayout nav=channelNav;
+                playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);nav.setVisibility(controlVisibility);}));
+            }
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
             if("Live TV".equals(getIntent().getStringExtra("kind"))){buildLiveInfoOverlay(videoStage);showLiveInfoOverlay();}
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
@@ -328,7 +337,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void returnToSection(String section){MainActivity.returnSection=section;finish();}
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
-        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;if(guideRows!=null){guideRows.removeAllViews();nextGuideIndex=0;if(guideScroll!=null)guideScroll.scrollTo(0,0);appendGuideRows(70);}});}
+        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);t.setFocusable(true);t.setFocusableInTouchMode(true);t.setClickable(true);t.setBackground(makeBorder(0x99707070));t.setOnFocusChangeListener((v,focused)->t.setBackground(makeBorder(focused?0xDD0879B9:0x99707070)));categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;if(guideRows!=null){guideRows.removeAllViews();nextGuideIndex=0;if(guideScroll!=null)guideScroll.scrollTo(0,0);appendGuideRows(70);}});}
     }
     private String selectedCategory=null;
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
@@ -361,7 +370,7 @@ public class PlayerActivity extends AppCompatActivity {
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
-            row.setOnClickListener(v->{selectedChannel=index;if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
+            row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));row.setOnFocusChangeListener((v,focused)->row.setBackground(makeBorder(focused?0xDD0879B9:(i==selectedChannel?0xBB777777:0x99707070))));row.setOnClickListener(v->{selectedChannel=index;if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
         }
         loadingGuide=false;
     }
