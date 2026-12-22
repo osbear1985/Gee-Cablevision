@@ -11,6 +11,11 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.KeyEvent;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.MediaItem;
@@ -82,7 +87,31 @@ public class MainActivity extends AppCompatActivity {
     private void applyDeviceMode(){getWindow().getDecorView().setFocusableInTouchMode(true);getWindow().getDecorView().requestFocus();}
 
     private TextView text(String s,int size,int color){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);return v;}
-    private EditText field(String hint,boolean secret){EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff526477));if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);return e;}
+    private EditText field(String hint,boolean secret){
+        EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(Color.WHITE);e.setHintTextColor(0xff9ba9ba);e.setHint(hint);e.setTextSize(15);e.setPadding(16,7,16,7);
+        e.setFocusable(true);e.setFocusableInTouchMode(true);e.setSelectAllOnFocus(false);e.setShowSoftInputOnFocus(true);
+        if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setBackground(focusBackground(false));
+        e.setOnFocusChangeListener((v,focused)->{
+            e.setBackground(focusBackground(focused));
+            if(focused&&prefs!=null&&prefs.getInt("device_mode",0)==1){
+                e.postDelayed(()->{if(e.hasFocus()){InputMethodManager imm=(InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);if(imm!=null)imm.showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);}},180);
+            }
+        });
+        return e;
+    }
+    private GradientDrawable focusBackground(boolean focused){
+        GradientDrawable d=new GradientDrawable();d.setColor(focused?0xff173e69:0xff10243d);d.setCornerRadius(6);
+        d.setStroke(focused?3:1,focused?0xff18d9ff:0xff526477);return d;
+    }
+    private void enableTvFocus(){
+        if(prefs.getInt("device_mode",0)!=1)return;
+        playlistManagerView.setFocusable(false);playlistManagerView.setFocusableInTouchMode(false);
+        root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        View[] fields={name,server,username,password,preferredXmltv};
+        for(View v:fields){v.setFocusable(true);v.setFocusableInTouchMode(true);}
+        name.post(()->{if(name!=null)name.requestFocus();});
+    }
     private void buildUi(){
         playlistManagerView=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(22,20,22,30);root.setBackgroundColor(BG);playlistManagerView.addView(root);setContentView(playlistManagerView);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.geesat_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setAdjustViewBounds(true);LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(-1,104);logoParams.bottomMargin=2;root.addView(logo,logoParams);
@@ -94,7 +123,7 @@ public class MainActivity extends AppCompatActivity {
         Button saveGuide=button("SAVE PREFERRED GUIDE");saveGuide.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuide,match(48));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
-        type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));root.addView(type,new LinearLayout.LayoutParams(-1,52));
+        type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));type.setFocusable(true);type.setFocusableInTouchMode(true);type.setBackground(focusBackground(false));type.setOnFocusChangeListener((v,f)->type.setBackground(focusBackground(f)));root.addView(type,new LinearLayout.LayoutParams(-1,52));
         server=field("Server URL or M3U playlist URL",false);addField(server);
         username=field("Username (Xtream only)",false);addField(username);
         password=field("Password (Xtream only)",true);addField(password);
