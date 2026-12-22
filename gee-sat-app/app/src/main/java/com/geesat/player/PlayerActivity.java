@@ -59,7 +59,7 @@ public class PlayerActivity extends AppCompatActivity {
         prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new androidx.media3.exoplayer.ExoPlayer.Builder(getApplicationContext()).build();
-        if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer(CastContext.getSharedInstance(this),MainActivity.sharedPlayer);
+        if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer.Builder(this).setLocalPlayer(MainActivity.sharedPlayer).build();
         player=MainActivity.sharedCastPlayer;
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
@@ -188,7 +188,7 @@ public class PlayerActivity extends AppCompatActivity {
         if(screen==0){
             android.widget.FrameLayout videoStage=new android.widget.FrameLayout(this);
             videoStage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
-            if(prefs.getInt("device_mode",0)==0){MediaRouteButton castButton=new MediaRouteButton(this);android.widget.FrameLayout.LayoutParams castParams=new android.widget.FrameLayout.LayoutParams(48,48,Gravity.TOP|Gravity.RIGHT);castParams.setMargins(0,12,66,0);videoStage.addView(castButton,castParams);CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);castButton.setAlpha(0.48f);castButton.setContentDescription("Cast to Google TV or Chromecast");}
+            if(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0){MediaRouteButton castButton=new MediaRouteButton(this);android.widget.FrameLayout.LayoutParams castParams=new android.widget.FrameLayout.LayoutParams(48,48,Gravity.TOP|Gravity.RIGHT);castParams.setMargins(0,12,66,0);videoStage.addView(castButton,castParams);CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);castButton.setAlpha(0.48f);castButton.setContentDescription("Cast to Google TV or Chromecast");}
             aspectButton=new ImageButton(this);aspectButton.setImageResource(android.R.drawable.ic_menu_crop);aspectButton.setColorFilter(0xCCFFFFFF);aspectButton.setBackgroundColor(Color.TRANSPARENT);aspectButton.setAlpha(0.48f);aspectButton.setContentDescription("Change aspect ratio");aspectButton.setPadding(10,10,10,10);
             android.widget.FrameLayout.LayoutParams aspectParams=new android.widget.FrameLayout.LayoutParams(48,48,Gravity.TOP|Gravity.RIGHT);aspectParams.setMargins(0,12,14,0);videoStage.addView(aspectButton,aspectParams);
             aspectButton.setOnClickListener(v->cycleAspectRatio());
