@@ -172,8 +172,18 @@ public class MainActivity extends AppCompatActivity {
         name=field("Playlist name",false);addField(name);
         type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));type.setFocusable(true);type.setFocusableInTouchMode(true);type.setBackground(focusBackground(false));type.setOnFocusChangeListener((v,f)->type.setBackground(focusBackground(f)));root.addView(type,new LinearLayout.LayoutParams(-1,52));
         server=field("Server URL or M3U playlist URL",false);addField(server);
-        username=field("Username (Xtream only)",false);addField(username);
-        password=field("Password (Xtream only)",true);addField(password);
+        username=field("Username",false);addField(username);
+        password=field("Password",true);addField(password);
+        type.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> parent){}
+            public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){
+                boolean m3u=position==1;
+                server.setHint(m3u?"Server address (example: http://server:8080)":"Xtream server URL");
+                username.setHint(m3u?"M3U username":"Username (Xtream)");
+                password.setHint(m3u?"M3U password":"Password (Xtream)");
+                username.setVisibility(View.VISIBLE);password.setVisibility(View.VISIBLE);
+            }
+        });
          savePlaylistButton=button("ADD PLAYLIST");savePlaylistButton.setOnClickListener(v->savePlaylist());root.addView(savePlaylistButton,match(52));space(22);
         TextView sh=text("Your Playlists",21,Color.WHITE);sh.setTypeface(null,1);root.addView(sh);space(8);
         savedBox=new LinearLayout(this);savedBox.setOrientation(LinearLayout.VERTICAL);root.addView(savedBox);
@@ -195,8 +205,11 @@ public class MainActivity extends AppCompatActivity {
     private void savePlaylist(){
         String n=name.getText().toString().trim(),t=type.getSelectedItem().toString(),s=server.getText().toString().trim(),u=username.getText().toString().trim(),p=password.getText().toString();
         if(n.isEmpty())n="Playlist "+(playlists.size()+1);
-        if(!(s.startsWith("http://")||s.startsWith("https://"))){toast("Enter a complete URL beginning with http:// or https://");return;}
-        if(t.startsWith("Xtream")&&(u.isEmpty()||p.isEmpty())){toast("Enter the Xtream username and password.");return;}
+        if(!(s.startsWith("http://")||s.startsWith("https://"))){toast("Enter a server address beginning with http:// or https://");return;}
+        if(u.isEmpty()||p.isEmpty()){toast("Enter the username and password.");return;}
+        if(t.startsWith("M3U")){
+            try{s=buildM3uPlusUrl(s,u,p);}catch(Exception e){toast("Could not build M3U URL: "+e.getMessage());return;}
+        }
         Playlist updated=new Playlist(n,t,s,u,p);
         if(editingPlaylistIndex>=0&&editingPlaylistIndex<playlists.size()){
             playlists.set(editingPlaylistIndex,updated);
@@ -208,12 +221,26 @@ public class MainActivity extends AppCompatActivity {
             playlists.add(updated);persist();renderSaved();clearPlaylistEditor();toast("Playlist added.");
         }
     }
+    private String buildM3uPlusUrl(String serverAddress,String userValue,String passValue)throws Exception{
+        String base=serverAddress.trim().replaceAll("/+$","");
+        if(base.toLowerCase(Locale.ROOT).endsWith("/get.php"))base=base.substring(0,base.length()-8).replaceAll("/+$","");
+        return base+"/get.php?username="+enc(userValue)+"&password="+enc(passValue)+"&type=m3u_plus&output=ts";
+    }
     private void clearPlaylistEditor(){name.setText("");server.setText("");username.setText("");password.setText("");type.setSelection(0);}
     private void beginEditPlaylist(int index){
         if(index<0||index>=playlists.size())return;
         Playlist selected=playlists.get(index);editingPlaylistIndex=index;
-        name.setText(selected.name);server.setText(selected.server);username.setText(selected.user);password.setText(selected.pass);
-        type.setSelection(selected.type.startsWith("Xtream")?0:1);
+        name.setText(selected.name);username.setText(selected.user);password.setText(selected.pass);
+        boolean m3u=selected.type.startsWith("M3U");
+        if(m3u){
+            try{
+                android.net.Uri uri=android.net.Uri.parse(selected.server);
+                server.setText(uri.getScheme()+"://"+uri.getAuthority());
+                if(selected.user.isEmpty())username.setText(uri.getQueryParameter("username"));
+                if(selected.pass.isEmpty())password.setText(uri.getQueryParameter("password"));
+            }catch(Exception ignored){server.setText(selected.server);}
+        }else server.setText(selected.server);
+        type.setSelection(m3u?1:0);
         savePlaylistButton.setText("SAVE CHANGES");
         playlistManagerView.post(()->playlistManagerView.smoothScrollTo(0,0));
         name.requestFocus();
