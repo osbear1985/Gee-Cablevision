@@ -64,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
     private ScrollView playlistManagerView;
     private EditText name, server, username, password, preferredXmltv, preferredXmltvServer, preferredXmltvUser, preferredXmltvPass;
     private Spinner type, m3uOutput;
-    private Button savePlaylistButton;
+    private Button savePlaylistButton, saveGuideButton;
     private int editingPlaylistIndex=-1;
     private SharedPreferences prefs;
     private Playlist currentPlaylist;
@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         if(prefs!=null&&prefs.getInt("device_mode",0)==1&&event.getAction()==KeyEvent.ACTION_DOWN){
             int key=event.getKeyCode();
-            View[] order={name,type,server,username,password,preferredXmltv};
+            View[] order={preferredXmltvServer,preferredXmltvUser,preferredXmltvPass,preferredXmltv,name,type,server,username,password,savePlaylistButton};
             View focused=getCurrentFocus();
             int index=-1;
             for(int i=0;i<order.length;i++)if(order[i]==focused){index=i;break;}
@@ -135,8 +135,8 @@ public class MainActivity extends AppCompatActivity {
         playlistManagerView.setSmoothScrollingEnabled(true);
         root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         root.setOnFocusChangeListener((v,focused)->{if(focused)playlistManagerView.smoothScrollTo(0,0);});
-        attachPlaylistFocusScroll(root);
-        View[] order={preferredXmltv,name,type,server,username,password};
+        playlistManagerView.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus,newFocus)->{if(newFocus!=null&&newFocus.getParent()!=null){newFocus.post(()->{android.graphics.Rect r=new android.graphics.Rect();newFocus.getDrawingRect(r);try{playlistManagerView.offsetDescendantRectToMyCoords(newFocus,r);int top=Math.max(0,r.top-28),bottom=r.bottom+28;if(top<playlistManagerView.getScrollY())playlistManagerView.smoothScrollTo(0,top);else if(bottom>playlistManagerView.getScrollY()+playlistManagerView.getHeight())playlistManagerView.smoothScrollTo(0,bottom-playlistManagerView.getHeight());}catch(Exception ignored){}});}});
+        View[] order={preferredXmltvServer,preferredXmltvUser,preferredXmltvPass,preferredXmltv,saveGuideButton,name,type,m3uOutput,server,username,password,savePlaylistButton};
         for(View v:order){v.setFocusable(true);v.setFocusableInTouchMode(true);v.setId(View.generateViewId());}
         for(int i=0;i<order.length;i++){
             if(i>0){order[i].setNextFocusUpId(order[i-1].getId());order[i].setNextFocusLeftId(order[i-1].getId());}
@@ -170,7 +170,7 @@ public class MainActivity extends AppCompatActivity {
         preferredXmltvPass=field("XMLTV password",true);addField(preferredXmltvPass);
         TextView xmltvFormat=text("Gee Sat will build /xmltv.php?username=...&password=... automatically. You can also paste a complete XMLTV URL below.",11,0xff9ba9ba);root.addView(xmltvFormat);
         preferredXmltv=field("Or paste complete XMLTV URL",false);preferredXmltv.setText(prefs.getString("preferred_xmltv_url",""));addField(preferredXmltv);
-        Button saveGuide=button("SAVE PREFERRED GUIDE");saveGuide.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuide,match(48));
+        saveGuideButton=button("SAVE PREFERRED GUIDE");saveGuideButton.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuideButton,match(48));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
         type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));type.setFocusable(true);type.setFocusableInTouchMode(true);type.setBackground(focusBackground(false));type.setOnFocusChangeListener((v,f)->type.setBackground(focusBackground(f)));root.addView(type,new LinearLayout.LayoutParams(-1,52));
