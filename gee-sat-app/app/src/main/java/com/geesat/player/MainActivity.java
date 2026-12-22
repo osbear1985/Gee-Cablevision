@@ -351,7 +351,8 @@ public class MainActivity extends AppCompatActivity {
             int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()),32768);
             String line,title="Channel",group="Uncategorized",logo="",epgId="",xmltvUrl="";
-            while((line=reader.readLine())!=null){
+            final int maxPlaylistEntries=35000;
+            while(out.size()<maxPlaylistEntries&&(line=reader.readLine())!=null){
                 line=line.trim();
                 if(line.startsWith("#EXTM3U")){int x=line.indexOf("x-tvg-url=\"");if(x<0)x=line.indexOf("url-tvg=\"");if(x>=0){int q=line.indexOf("\"",x)+1,z=line.indexOf("\"",q);if(z>q)xmltvUrl=line.substring(q,z);}}else if(line.startsWith("#EXTINF")){
                     int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
