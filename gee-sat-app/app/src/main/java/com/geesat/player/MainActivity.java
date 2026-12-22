@@ -174,7 +174,7 @@ public class MainActivity extends AppCompatActivity {
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
         type=new Spinner(this);String[] choices={"Xtream Codes","M3U URL"};type.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,choices));type.setFocusable(true);type.setFocusableInTouchMode(true);type.setBackground(focusBackground(false));type.setOnFocusChangeListener((v,f)->type.setBackground(focusBackground(f)));root.addView(type,new LinearLayout.LayoutParams(-1,52));
-        m3uOutput=new Spinner(this);m3uOutput.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MPEG-TS (.ts)","HLS (.m3u8)"}));m3uOutput.setSelection(0);root.addView(m3uOutput,new LinearLayout.LayoutParams(-1,48));
+        m3uOutput=new Spinner(this);m3uOutput.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MPEG-TS (.ts)","HLS (.m3u8)","HLS (.hls)"}));m3uOutput.setSelection(0);root.addView(m3uOutput,new LinearLayout.LayoutParams(-1,48));
         server=field("Server URL or M3U playlist URL",false);addField(server);
         username=field("Username",false);addField(username);
         password=field("Password",true);addField(password);
@@ -223,7 +223,7 @@ public class MainActivity extends AppCompatActivity {
         if(!(s.startsWith("http://")||s.startsWith("https://"))){toast("Enter a server address beginning with http:// or https://");return;}
         if(u.isEmpty()||p.isEmpty()){toast("Enter the username and password.");return;}
         if(t.startsWith("M3U")){
-            try{s=buildM3uPlusUrl(s,u,p,m3uOutput.getSelectedItemPosition()==1?"m3u8":"ts");}catch(Exception e){toast("Could not build M3U URL: "+e.getMessage());return;}
+            try{s=buildM3uPlusUrl(s,u,p,m3uOutput.getSelectedItemPosition()==2?"hls":(m3uOutput.getSelectedItemPosition()==1?"m3u8":"ts"));}catch(Exception e){toast("Could not build M3U URL: "+e.getMessage());return;}
         }
         Playlist updated=new Playlist(n,t,s,u,p);
         if(editingPlaylistIndex>=0&&editingPlaylistIndex<playlists.size()){
@@ -260,6 +260,7 @@ public class MainActivity extends AppCompatActivity {
             }catch(Exception ignored){server.setText(selected.server);}
         }else server.setText(selected.server);
         type.setSelection(m3u?1:0);
+        if(m3u){String output=android.net.Uri.parse(selected.server).getQueryParameter("output");m3uOutput.setSelection("hls".equalsIgnoreCase(output)?2:("m3u8".equalsIgnoreCase(output)?1:0));}
         savePlaylistButton.setText("SAVE CHANGES");
         playlistManagerView.post(()->playlistManagerView.smoothScrollTo(0,0));
         name.requestFocus();
