@@ -104,6 +104,30 @@ public class MainActivity extends AppCompatActivity {
         GradientDrawable d=new GradientDrawable();d.setColor(focused?0xff173e69:0xff10243d);d.setCornerRadius(6);
         d.setStroke(focused?3:1,focused?0xff18d9ff:0xff526477);return d;
     }
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        if(prefs!=null&&prefs.getInt("device_mode",0)==1&&event.getAction()==KeyEvent.ACTION_DOWN){
+            int key=event.getKeyCode();
+            View[] order={preferredXmltv,name,type,server,username,password};
+            View focused=getCurrentFocus();
+            int index=-1;
+            for(int i=0;i<order.length;i++)if(order[i]==focused){index=i;break;}
+            if(index>=0&&(key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_UP)){
+                int next=index+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);
+                if(next>=0&&next<order.length){order[next].requestFocus();return true;}
+            }
+            if(index>=0&&(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER)){
+                if(focused instanceof EditText){
+                    EditText edit=(EditText)focused;
+                    edit.requestFocus();
+                    InputMethodManager imm=(InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if(imm!=null)imm.showSoftInput(edit,InputMethodManager.SHOW_IMPLICIT);
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private void enableTvFocus(){
         if(prefs.getInt("device_mode",0)!=1)return;
         playlistManagerView.setFocusable(false);playlistManagerView.setFocusableInTouchMode(false);
