@@ -345,11 +345,32 @@ public class MainActivity extends AppCompatActivity {
     private String currentUser,currentPass;
     private String pUser(){return currentUser==null?"":currentUser;}
     private String pPass(){return currentPass==null?"":currentPass;}
+    private HttpURLConnection openPlaylistConnection(String address)throws Exception{
+        URL current=new URL(address);
+        for(int redirects=0;redirects<=8;redirects++){
+            String protocol=current.getProtocol();
+            if(!"http".equalsIgnoreCase(protocol)&&!"https".equalsIgnoreCase(protocol))throw new Exception("Playlist redirect used an unsupported protocol.");
+            HttpURLConnection connection=(HttpURLConnection)current.openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(20000);connection.setReadTimeout(60000);
+            connection.setRequestProperty("User-Agent","GeeSat/1.0");
+            connection.setRequestProperty("Accept","application/vnd.apple.mpegurl,application/x-mpegURL,audio/x-mpegurl,*/*");
+            int code=connection.getResponseCode();
+            if(code==301||code==302||code==303||code==307||code==308){
+                String location=connection.getHeaderField("Location");
+                connection.disconnect();
+                if(location==null||location.trim().isEmpty())throw new Exception("HTTP "+code+" redirect did not include a destination.");
+                current=new URL(current,location.trim());
+                continue;
+            }
+            if(code<200||code>=300){connection.disconnect();throw new Exception("HTTP "+code);}
+            return connection;
+        }
+        throw new Exception("Playlist URL redirected too many times.");
+    }
     private ArrayList<Stream> loadM3u(Playlist p)throws Exception{
-        ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=(HttpURLConnection)new URL(p.server).openConnection();
-        c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setRequestProperty("User-Agent","GeeSat/1.0");
+        ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=openPlaylistConnection(p.server);
         try{
-            int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()),32768);
             String line,title="Channel",group="Uncategorized",logo="",epgId="",xmltvUrl="";
             final int maxPlaylistEntries=35000;
