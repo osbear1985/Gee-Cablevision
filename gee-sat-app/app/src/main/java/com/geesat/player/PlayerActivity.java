@@ -52,6 +52,7 @@ public class PlayerActivity extends AppCompatActivity {
     private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
     private int screen=0;
     private int selectedChannel=0;
+    private int previousChannelIndex=-1;
     private SharedPreferences prefs;
     private final int BG=Color.rgb(7,14,29), PANEL=0xCC102746, BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
     private ArrayList<String> urls,titles,groups,epgIds;
@@ -254,12 +255,42 @@ public class PlayerActivity extends AppCompatActivity {
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
         int next=(selectedChannel+direction+urls.size())%urls.size();
+        if(next==selectedChannel)return;
+        previousChannelIndex=selectedChannel;
         selectedChannel=next;
         String channelUrl=urls.get(next);
         MediaItem.Builder mb=liveMediaItem(channelUrl);
         if(titles!=null&&next<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(next)).build());
         player.setMediaItem(mb.build());player.prepare();player.play();
         if(screen!=0)showScreen();else showLiveInfoOverlay();
+    }
+    private void switchToLastChannel(){
+        if(urls==null||urls.isEmpty()||previousChannelIndex<0||previousChannelIndex>=urls.size()||previousChannelIndex==selectedChannel)return;
+        int target=previousChannelIndex;
+        previousChannelIndex=selectedChannel;
+        selectedChannel=target;
+        MediaItem.Builder mb=liveMediaItem(urls.get(target));
+        if(titles!=null&&target<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(target)).build());
+        player.setMediaItem(mb.build());player.prepare();player.play();
+        if(screen!=0)showScreen();else showLiveInfoOverlay();
+    }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+        if(event.getAction()==android.view.KeyEvent.ACTION_DOWN
+                && "Live TV".equals(getIntent().getStringExtra("kind"))
+                && getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1){
+            int key=event.getKeyCode();
+            if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT||key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                    ||key==android.view.KeyEvent.KEYCODE_DPAD_UP||key==android.view.KeyEvent.KEYCODE_DPAD_DOWN){
+                if(event.getRepeatCount()==0&&screen==0){
+                    if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT)switchLiveChannel(-1);
+                    else if(key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT)switchLiveChannel(1);
+                    else if(key==android.view.KeyEvent.KEYCODE_DPAD_UP)switchToLastChannel();
+                    else if(key==android.view.KeyEvent.KEYCODE_DPAD_DOWN){screen=2;showScreen();}
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
     private long epoch(JSONObject o,String primary,String fallback){
         Object value=o.opt(primary);if(value==null||value==JSONObject.NULL)value=o.opt(fallback);if(value==null||value==JSONObject.NULL)return 0;
