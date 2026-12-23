@@ -102,10 +102,8 @@ public class PlayerActivity extends AppCompatActivity {
                 }catch(Exception ignored){}
                 final String diagnostic=(detail.isEmpty()?"No server response details were provided.":detail)+requested;
                 runOnUiThread(()->{
-                    if("Live TV".equals(getIntent().getStringExtra("kind"))){
-                        showChannelOfflineNotice();
-                        return;
-                    }
+                    showChannelOfflineNotice();
+                    return;
                     android.widget.TextView message=new android.widget.TextView(PlayerActivity.this);
                     message.setText("Playback failed ("+error.errorCode+")\\n\\n"+diagnostic);
                     message.setTextColor(Color.WHITE);
@@ -285,13 +283,7 @@ public class PlayerActivity extends AppCompatActivity {
             int key=event.getKeyCode();
             if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT||key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT
                     ||key==android.view.KeyEvent.KEYCODE_DPAD_UP||key==android.view.KeyEvent.KEYCODE_DPAD_DOWN){
-                if(event.getRepeatCount()==0&&screen==0){
-                    if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT)switchLiveChannel(-1);
-                    else if(key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT)switchLiveChannel(1);
-                    else if(key==android.view.KeyEvent.KEYCODE_DPAD_UP)switchToLastChannel();
-                    else if(key==android.view.KeyEvent.KEYCODE_DPAD_DOWN){screen=2;showScreen();}
-                }
-                return true;
+                if(screen==0){if(event.getRepeatCount()==0){if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT)switchLiveChannel(-1);else if(key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT)switchLiveChannel(1);else if(key==android.view.KeyEvent.KEYCODE_DPAD_UP)switchToLastChannel();else if(key==android.view.KeyEvent.KEYCODE_DPAD_DOWN){screen=2;showScreen();}}return true;}
             }
         }
         return super.dispatchKeyEvent(event);
@@ -337,24 +329,8 @@ public class PlayerActivity extends AppCompatActivity {
                 if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
-            LinearLayout channelNav=null;
-            if(isLiveTvPlayback()&&urls!=null&&urls.size()>1){
-                channelNav=new LinearLayout(this);channelNav.setGravity(Gravity.CENTER);channelNav.setOrientation(LinearLayout.HORIZONTAL);channelNav.setBackgroundColor(0x66000000);
-                Button previous=new Button(this);previous.setText("‹  PREVIOUS");previous.setTextSize(12);previous.setAlpha(0.72f);previous.setFocusable(true);previous.setOnFocusChangeListener((v,focused)->previous.setAlpha(focused?1f:0.72f));previous.setOnClickListener(v->switchLiveChannel(-1));channelNav.addView(previous,new LinearLayout.LayoutParams(dp(130),dp(48)));
-                Button playPause=new Button(this);playPause.setText("Ⅱ  PAUSE");playPause.setTextSize(12);playPause.setAlpha(0.82f);playPause.setFocusable(true);playPause.setOnClickListener(v->{if(player.isPlaying()){player.pause();playPause.setText("▶  PLAY");}else{player.play();playPause.setText("Ⅱ  PAUSE");}});channelNav.addView(playPause,new LinearLayout.LayoutParams(dp(130),dp(48)));
-                Button next=new Button(this);next.setText("NEXT  ›");next.setTextSize(12);next.setAlpha(0.72f);next.setFocusable(true);next.setOnFocusChangeListener((v,focused)->next.setAlpha(focused?1f:0.72f));next.setOnClickListener(v->switchLiveChannel(1));channelNav.addView(next,new LinearLayout.LayoutParams(dp(130),dp(48)));
-                android.widget.FrameLayout.LayoutParams navParams=new android.widget.FrameLayout.LayoutParams(-2,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);navParams.bottomMargin=dp(76);videoStage.addView(channelNav,navParams);channelNav.setVisibility(View.INVISIBLE);
-                final LinearLayout nav=channelNav;
-                playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{
-                    int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;
-                    if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);
-                    if(castButton!=null)castButton.setVisibility(controlVisibility);
-                    nav.setVisibility(controlVisibility);
-                }));
-                nav.setVisibility(playerView.isControllerFullyVisible()?View.VISIBLE:View.INVISIBLE);
-            }
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
-            if(isLiveTvPlayback()){buildLiveInfoOverlay(videoStage);showLiveInfoOverlay();}
+            buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,320));
@@ -406,10 +382,11 @@ public class PlayerActivity extends AppCompatActivity {
         stage.addView(liveInfoText,lp);
         liveInfoText.bringToFront();
     }
+    private String currentPlaybackTitle(){try{MediaItem item=player.getCurrentMediaItem();if(item!=null&&item.mediaMetadata!=null&&item.mediaMetadata.title!=null)return item.mediaMetadata.title.toString();}catch(Exception ignored){}return currentTitle();}
     private void showChannelOfflineNotice(){
         if(liveInfoText==null)return;
         liveInfoHandler.removeCallbacks(hideLiveInfo);
-        liveInfoText.setText("CHANNEL OFFLINE\n"+currentTitle()+" is unavailable right now.\nUse LEFT or RIGHT to try another channel, or DOWN to open the TV guide.");
+        String kind=getIntent().getStringExtra("kind");String action="Live TV".equals(kind)?"Use LEFT or RIGHT to try another channel, or DOWN to open the TV guide.":"Press BACK to return to the list and choose another item.";liveInfoText.setText(("Live TV".equals(kind)?"CHANNEL OFFLINE":"CONTENT UNAVAILABLE")+"\\n"+currentPlaybackTitle()+" is unavailable right now.\\n"+action);
         liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xE6000000,0xF0000000}));
         liveInfoText.setAlpha(1f);
         liveInfoHandler.postDelayed(hideLiveInfo,8000);
