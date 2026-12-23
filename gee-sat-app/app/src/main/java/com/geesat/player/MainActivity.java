@@ -65,6 +65,7 @@ public class MainActivity extends AppCompatActivity {
     private EditText name, server, username, password, preferredXmltv, preferredXmltvServer, preferredXmltvUser, preferredXmltvPass;
     private Spinner type, m3uOutput;
     private Button savePlaylistButton, saveGuideButton;
+    private TextView preferredGuideStatus;
     private int editingPlaylistIndex=-1;
     private SharedPreferences prefs;
     private Playlist currentPlaylist;
@@ -169,7 +170,8 @@ public class MainActivity extends AppCompatActivity {
         preferredXmltvUser=field("XMLTV username",false);addField(preferredXmltvUser);
         preferredXmltvPass=field("XMLTV password",true);addField(preferredXmltvPass);
         TextView xmltvFormat=text("Gee Sat will build /xmltv.php?username=...&password=... automatically. You can also paste a complete XMLTV URL below.",11,0xff9ba9ba);root.addView(xmltvFormat);
-        preferredXmltv=field("Or paste complete XMLTV URL",false);preferredXmltv.setText(prefs.getString("preferred_xmltv_url",""));addField(preferredXmltv);
+        preferredGuideStatus=text(prefs.getString("preferred_xmltv_url","").isEmpty()?"":"Guide Saved",14,MINT);preferredGuideStatus.setTypeface(null,1);preferredGuideStatus.setPadding(4,8,4,8);root.addView(preferredGuideStatus);
+        preferredXmltv=field("Or paste complete XMLTV URL",false);addField(preferredXmltv);
         saveGuideButton=button("SAVE PREFERRED GUIDE");saveGuideButton.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuideButton,match(48));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
         name=field("Playlist name",false);addField(name);
@@ -221,7 +223,9 @@ public class MainActivity extends AppCompatActivity {
         }
         if(!address.isEmpty())address=withHttpScheme(address);
         prefs.edit().putString("preferred_xmltv_url",address).apply();
-        toast(address.isEmpty()?"Preferred XMLTV guide cleared.":"Preferred XMLTV guide saved.");
+        preferredXmltvServer.setText("");preferredXmltvUser.setText("");preferredXmltvPass.setText("");preferredXmltv.setText("");
+        preferredGuideStatus.setText(address.isEmpty()?"":"Guide Saved");
+        toast(address.isEmpty()?"Preferred XMLTV guide cleared.":"Guide Saved");
     }
     private void savePlaylist(){
         String n=name.getText().toString().trim(),t=type.getSelectedItem().toString(),s=withHttpScheme(server.getText().toString()),u=username.getText().toString().trim(),p=password.getText().toString();
