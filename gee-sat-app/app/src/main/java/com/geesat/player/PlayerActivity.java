@@ -102,6 +102,10 @@ public class PlayerActivity extends AppCompatActivity {
                 }catch(Exception ignored){}
                 final String diagnostic=(detail.isEmpty()?"No server response details were provided.":detail)+requested;
                 runOnUiThread(()->{
+                    if("Live TV".equals(getIntent().getStringExtra("kind"))){
+                        showChannelOfflineNotice();
+                        return;
+                    }
                     android.widget.TextView message=new android.widget.TextView(PlayerActivity.this);
                     message.setText("Playback failed ("+error.errorCode+")\\n\\n"+diagnostic);
                     message.setTextColor(Color.WHITE);
@@ -401,6 +405,14 @@ public class PlayerActivity extends AppCompatActivity {
         android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(-1,dp(154),Gravity.BOTTOM);
         stage.addView(liveInfoText,lp);
         liveInfoText.bringToFront();
+    }
+    private void showChannelOfflineNotice(){
+        if(liveInfoText==null)return;
+        liveInfoHandler.removeCallbacks(hideLiveInfo);
+        liveInfoText.setText("CHANNEL OFFLINE\n"+currentTitle()+" is unavailable right now.\nUse LEFT or RIGHT to try another channel, or DOWN to open the TV guide.");
+        liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xE6000000,0xF0000000}));
+        liveInfoText.setAlpha(1f);
+        liveInfoHandler.postDelayed(hideLiveInfo,8000);
     }
     private void showLiveInfoOverlay(){
         if(liveInfoText==null||!"Live TV".equals(getIntent().getStringExtra("kind")))return;
