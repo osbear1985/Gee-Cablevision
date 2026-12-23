@@ -201,9 +201,15 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout.LayoutParams match(int h){return new LinearLayout.LayoutParams(-1,h);}
     private void space(int h){View v=new View(this);root.addView(v,match(h));}
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(BG);b.setTextSize(14);b.setTypeface(null,1);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(MINT));return b;}
+    private String withHttpScheme(String value){
+        String v=value==null?"":value.trim();
+        if(v.isEmpty()||v.startsWith("http://")||v.startsWith("https://"))return v;
+        if(v.startsWith("//"))return "http:"+v;
+        return "http://"+v;
+    }
     private void savePreferredXmltv(){
         String address=preferredXmltv.getText().toString().trim();
-        String base=preferredXmltvServer.getText().toString().trim();
+        String base=withHttpScheme(preferredXmltvServer.getText().toString());
         String userValue=preferredXmltvUser.getText().toString().trim();
         String passValue=preferredXmltvPass.getText().toString();
         if(!base.isEmpty()||!userValue.isEmpty()||!passValue.isEmpty()){
@@ -213,12 +219,12 @@ public class MainActivity extends AppCompatActivity {
             if(base.toLowerCase(Locale.ROOT).endsWith("/xmltv.php"))base=base.substring(0,base.length()-9).replaceAll("/+$","");
             try{address=base+"/xmltv.php?username="+enc(userValue)+"&password="+enc(passValue);}catch(Exception e){toast("Could not build the XMLTV URL.");return;}
         }
-        if(!address.isEmpty()&&!(address.startsWith("http://")||address.startsWith("https://"))){toast("Enter a complete XMLTV URL beginning with http:// or https://, or leave it blank.");return;}
+        if(!address.isEmpty())address=withHttpScheme(address);
         prefs.edit().putString("preferred_xmltv_url",address).apply();
         toast(address.isEmpty()?"Preferred XMLTV guide cleared.":"Preferred XMLTV guide saved.");
     }
     private void savePlaylist(){
-        String n=name.getText().toString().trim(),t=type.getSelectedItem().toString(),s=server.getText().toString().trim(),u=username.getText().toString().trim(),p=password.getText().toString();
+        String n=name.getText().toString().trim(),t=type.getSelectedItem().toString(),s=withHttpScheme(server.getText().toString()),u=username.getText().toString().trim(),p=password.getText().toString();
         if(n.isEmpty())n="Playlist "+(playlists.size()+1);
         if(!(s.startsWith("http://")||s.startsWith("https://"))){toast("Enter a server address beginning with http:// or https://");return;}
         if(u.isEmpty()||p.isEmpty()){toast("Enter the username and password.");return;}
