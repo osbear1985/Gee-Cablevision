@@ -43,6 +43,10 @@ public class PlayerActivity extends AppCompatActivity {
     private MediaRouteButton castButton;
     private TextView liveInfoText;
     private final Handler liveInfoHandler=new Handler(Looper.getMainLooper());
+    private final Handler retryHandler=new Handler(Looper.getMainLooper());
+    private Runnable retryPlayback=null;
+    private int retryDelayMs=3000;
+    private int retryChannelIndex=-1;
     private final Runnable hideLiveInfo=()->{if(liveInfoText!=null)liveInfoText.animate().alpha(0f).setDuration(450).start();};
     private int aspectMode=0;
     private boolean remoteLiveHlsApplied=false;
@@ -65,7 +69,7 @@ public class PlayerActivity extends AppCompatActivity {
         fromBrowse=getIntent().getBooleanExtra("keep_existing",false);
         if((url==null||url.isEmpty())&&!fromBrowse){finish();return;}
         urls=MainActivity.liveChannelUrls; titles=MainActivity.liveChannelTitles; groups=MainActivity.liveChannelGroups; epgIds=MainActivity.liveChannelEpgIds;
-        selectedChannel=getIntent().getIntExtra("channel_index",0);
+        selectedChannel=getIntent().getIntExtra("channel_index",getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("last_live_channel_index",0));
         prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new androidx.media3.exoplayer.ExoPlayer.Builder(getApplicationContext()).build();
@@ -73,6 +77,7 @@ public class PlayerActivity extends AppCompatActivity {
         player=MainActivity.sharedCastPlayer;
         player.addListener(new Player.Listener(){
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error){
+                if("Live TV".equals(getIntent().getStringExtra("kind")))scheduleLiveRetry(selectedChannel);
                 String detail=error.getMessage()==null?"":error.getMessage();
                 Throwable cause=error.getCause();
                 while(cause!=null){
@@ -106,6 +111,7 @@ public class PlayerActivity extends AppCompatActivity {
                     return;
                 });
             }
+            @Override public void onPlaybackStateChanged(int state){if(state==Player.STATE_READY){retryDelayMs=3000;retryChannelIndex=selectedChannel;if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);}}
             @Override public void onDeviceInfoChanged(DeviceInfo deviceInfo){
                 boolean remote=deviceInfo.playbackType==DeviceInfo.PLAYBACK_TYPE_REMOTE;
                 if(!"Live TV".equals(getIntent().getStringExtra("kind")))return;
@@ -239,12 +245,20 @@ public class PlayerActivity extends AppCompatActivity {
         String kind=getIntent().getStringExtra("kind");
         return kind!=null&&kind.trim().equalsIgnoreCase("Live TV");
     }
+    private void scheduleLiveRetry(int channelIndex){
+        if(!"Live TV".equals(getIntent().getStringExtra("kind"))||urls==null||channelIndex<0||channelIndex>=urls.size())return;
+        retryChannelIndex=channelIndex;if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);
+        retryPlayback=()->{if(isFinishing()||retryChannelIndex!=selectedChannel||urls==null||selectedChannel<0||selectedChannel>=urls.size())return;MediaItem.Builder mb=liveMediaItem(urls.get(selectedChannel));if(titles!=null&&selectedChannel<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(selectedChannel)).build());player.setMediaItem(mb.build());player.prepare();player.play();retryDelayMs=Math.min(15000,retryDelayMs+2000);};
+        retryHandler.postDelayed(retryPlayback,retryDelayMs);
+    }
+    private void persistSelectedChannel(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;android.content.SharedPreferences p=getSharedPreferences("geesat_playlists",MODE_PRIVATE);p.edit().putInt("last_live_channel_index",selectedChannel).putString("last_live_channel_url",urls.get(selectedChannel)).putString("last_live_channel_title",titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"").apply();}
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
         int next=(selectedChannel+direction+urls.size())%urls.size();
         if(next==selectedChannel)return;
         previousChannelIndex=selectedChannel;
         selectedChannel=next;
+        if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();
         String channelUrl=urls.get(next);
         MediaItem.Builder mb=liveMediaItem(channelUrl);
         if(titles!=null&&next<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(next)).build());
@@ -256,6 +270,7 @@ public class PlayerActivity extends AppCompatActivity {
         int target=previousChannelIndex;
         previousChannelIndex=selectedChannel;
         selectedChannel=target;
+        if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();
         MediaItem.Builder mb=liveMediaItem(urls.get(target));
         if(titles!=null&&target<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(target)).build());
         player.setMediaItem(mb.build());player.prepare();player.play();
@@ -328,10 +343,10 @@ public class PlayerActivity extends AppCompatActivity {
             LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
             categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99707070);ScrollView cats=new ScrollView(this);cats.addView(categoryRail);body.addView(cats,new LinearLayout.LayoutParams(360,-1));buildCategories();
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);body.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildTimeline(timeline);
-            LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);String[] labels={"SEARCH","FAVORITES","CONTENT","SETTINGS"};for(String action:labels){Button b=new Button(this);b.setText(action);b.setTextSize(11);b.setOnClickListener(v->{if("SEARCH".equals(action)){MainActivity.returnSection="Live TV";finish();}else if("FAVORITES".equals(action)){returnToSection("Favorites");}else if("CONTENT".equals(action)){openContentPicker();}else manageCategories();});actions.addView(b,new LinearLayout.LayoutParams(0,48,1));}root.addView(actions,new LinearLayout.LayoutParams(-1,48));
+            LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);String[] labels={"SEARCH","FAVORITES","CONTENT","SETTINGS","PLAYLISTS"};for(String action:labels){Button b=new Button(this);b.setText(action);b.setTextSize(10);styleGuideAction(b);b.setOnClickListener(v->{if("SEARCH".equals(action)){MainActivity.returnSection="Live TV";finish();}else if("FAVORITES".equals(action)){returnToSection("Favorites");}else if("CONTENT".equals(action)){openContentPicker();}else if("PLAYLISTS".equals(action)){openPlaylistPicker();}else manageCategories();});actions.addView(b,new LinearLayout.LayoutParams(0,48,1));}root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }else{
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);root.addView(timeline,new LinearLayout.LayoutParams(-1,0,1));buildTimeline(timeline);
-            LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("SETTINGS");settings.setTextSize(10);settings.setOnClickListener(v->manageCategories());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
+            LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button showCats=new Button(this);showCats.setText("CATEGORIES");showCats.setTextSize(10);styleGuideAction(showCats);showCats.setOnClickListener(v->{screen=2;showScreen();});actions.addView(showCats,new LinearLayout.LayoutParams(0,48,1));Button search=new Button(this);search.setText("SEARCH");search.setTextSize(10);styleGuideAction(search);search.setOnClickListener(v->returnToSection("Live TV"));actions.addView(search,new LinearLayout.LayoutParams(0,48,1));Button favorites=new Button(this);favorites.setText("FAVORITES");favorites.setTextSize(10);styleGuideAction(favorites);favorites.setOnClickListener(v->returnToSection("Favorites"));actions.addView(favorites,new LinearLayout.LayoutParams(0,48,1));Button content=new Button(this);content.setText("CONTENT");content.setTextSize(10);styleGuideAction(content);content.setOnClickListener(v->openContentPicker());actions.addView(content,new LinearLayout.LayoutParams(0,48,1));Button settings=new Button(this);settings.setText("PLAYLISTS");settings.setTextSize(10);styleGuideAction(settings);settings.setOnClickListener(v->openPlaylistPicker());actions.addView(settings,new LinearLayout.LayoutParams(0,48,1));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
     private String asLiveHlsUrl(String source){
@@ -446,7 +461,7 @@ public class PlayerActivity extends AppCompatActivity {
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
-            row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));row.setOnFocusChangeListener((v,focused)->row.setBackground(makeBorder(focused?0xDD0879B9:(i==selectedChannel?0xBB777777:0x99707070))));row.setOnClickListener(v->{if(index!=selectedChannel)previousChannelIndex=selectedChannel;selectedChannel=index;if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
+            row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));row.setOnFocusChangeListener((v,focused)->row.setBackground(makeBorder(focused?0xDD0879B9:(i==selectedChannel?0xBB777777:0x99707070))));row.setOnClickListener(v->{if(index!=selectedChannel)previousChannelIndex=selectedChannel;selectedChannel=index;if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
         }
         loadingGuide=false;
     }
@@ -457,17 +472,32 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
     private void manageCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);ScrollView sc=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);sc.addView(items);box.addView(sc);
-        for(String g:unique){CheckBox cb=new CheckBox(this);cb.setText(g);cb.setTextColor(Color.WHITE);cb.setChecked(isEnabled(g));items.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(g,checked).apply());}
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bulk=new LinearLayout(this);bulk.setOrientation(LinearLayout.HORIZONTAL);ArrayList<CheckBox> controls=new ArrayList<>();
+        Button all=new Button(this);all.setText("SELECT ALL");styleGuideAction(all);Button none=new Button(this);none.setText("UNSELECT ALL");styleGuideAction(none);
+        bulk.addView(all,new LinearLayout.LayoutParams(0,48,1));bulk.addView(none,new LinearLayout.LayoutParams(0,48,1));box.addView(bulk);
+        ScrollView sc=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);sc.addView(items);box.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        for(String g:unique){CheckBox cb=new CheckBox(this);cb.setText(g);cb.setTextColor(Color.WHITE);cb.setChecked(isEnabled(g));controls.add(cb);items.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(g,checked).apply());}
+        all.setOnClickListener(v->{for(CheckBox cb:controls)cb.setChecked(true);});none.setOnClickListener(v->{for(CheckBox cb:controls)cb.setChecked(false);});
         new android.app.AlertDialog.Builder(this).setTitle("Show or hide categories").setView(box).setPositiveButton("Done",(d,w)->{selectedCategory=null;showScreen();}).show();
+    }
+    private void styleGuideAction(Button button){
+        button.setTextColor(Color.WHITE);button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff1765a8));button.setFocusable(true);button.setFocusableInTouchMode(true);
+        button.setOnFocusChangeListener((v,focused)->{button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(focused?0xff00cfe8:0xff1765a8));button.setTextColor(focused?0xff06172a:Color.WHITE);});
+    }
+    private void openPlaylistPicker(){
+        SharedPreferences saved=getSharedPreferences("geesat_playlists",MODE_PRIVATE);JSONArray items;try{items=new JSONArray(saved.getString("items","[]"));}catch(Exception e){items=new JSONArray();}
+        String[] choices=new String[items.length()+1];choices[0]="OPEN PLAYLIST MANAGER";
+        for(int i=0;i<items.length();i++){JSONObject item=items.optJSONObject(i);choices[i+1]=item==null?"Playlist "+(i+1):item.optString("name","Playlist "+(i+1));}
+        new android.app.AlertDialog.Builder(this).setTitle("Switch playlist").setItems(choices,(dialog,which)->{Intent intent=new Intent(this,MainActivity.class);if(which>0)intent.putExtra("open_playlist_name",choices[which]);startActivity(intent);finish();}).setNegativeButton("Cancel",null).show();
     }
     private MainActivity.EpgProgram currentProgram(){String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";MainActivity.EpgProgram p=programFor(id);if(p==null&&MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size())p=programFor(MainActivity.liveProviderStreamIds.get(selectedChannel));return p;}
     private MainActivity.EpgProgram nextProgram(MainActivity.EpgProgram current){if(current==null)return null;String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";ArrayList<MainActivity.EpgProgram> list=(id==null||id.isEmpty())?null:MainActivity.epgByChannel.get(id);if(list==null&&MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size())list=MainActivity.epgByChannel.get(MainActivity.liveProviderStreamIds.get(selectedChannel));if(list==null)return null;MainActivity.EpgProgram best=null;for(MainActivity.EpgProgram p:list)if(p.start>=current.end&&(best==null||p.start<best.start))best=p;return best;}
     private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return list.isEmpty()?null:list.get(0);}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
-    @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else if(fromBrowse){finish();}else{screen=1;showScreen();}}
-    @Override protected void onDestroy(){liveInfoHandler.removeCallbacks(hideLiveInfo);epgExecutor.shutdownNow();super.onDestroy();}
+    @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(fromBrowse){finish();return;}if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
+    @Override protected void onDestroy(){liveInfoHandler.removeCallbacks(hideLiveInfo);if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);epgExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onStop(){super.onStop();
         // Keep the shared player alive while the user browses other Gee Sat sections.
         // The next PlayerActivity replaces the media item or live-channel queue.
