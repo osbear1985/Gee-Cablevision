@@ -312,9 +312,9 @@ public class MainActivity extends AppCompatActivity {
         loadXtreamSection(out,base,streamBase,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,streamBase,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,streamBase,auth,"get_series_categories","get_series","Series","series");
-        String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean preferredLoaded=false;
-        if(!preferred.isEmpty()){try{loadXmltv(preferred,out);preferredLoaded=true;}catch(Exception ignored){}}
-        if(!preferredLoaded)try{loadXmltv(xmltv,out);}catch(Exception ignored){}
+        String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean playlistGuideLoaded=false;
+        try{loadXmltv(xmltv,out);playlistGuideLoaded=true;}catch(Exception ignored){}
+        if(!playlistGuideLoaded&&!preferred.isEmpty())try{loadXmltv(preferred,out);}catch(Exception ignored){}
         return out;
     }
     private String resolveXtreamStreamBase(String base,String auth){
@@ -393,9 +393,9 @@ public class MainActivity extends AppCompatActivity {
                     int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;out.add(item);title="Channel";logo="";epgId="";}
             }
-            reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean preferredLoaded=false;
-            if(!preferred.isEmpty()){try{loadXmltv(preferred,out);preferredLoaded=true;}catch(Exception ignored){}}
-            if(!preferredLoaded&&!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);}catch(Exception ignored){}return out;
+            reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean playlistGuideLoaded=false;
+            if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);playlistGuideLoaded=true;}catch(Exception ignored){}
+            if(!playlistGuideLoaded&&!preferred.isEmpty())try{loadXmltv(preferred,out);}catch(Exception ignored){}return out;
         }finally{c.disconnect();}
     }
     private long xmltvTime(String value){
