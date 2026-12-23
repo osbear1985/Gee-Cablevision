@@ -386,7 +386,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void showChannelOfflineNotice(){
         if(liveInfoText==null)return;
         liveInfoHandler.removeCallbacks(hideLiveInfo);
-        String kind=getIntent().getStringExtra("kind");String action="Live TV".equals(kind)?"Use LEFT or RIGHT to try another channel, or DOWN to open the TV guide.":"Press BACK to return to the list and choose another item.";liveInfoText.setText(("Live TV".equals(kind)?"CHANNEL OFFLINE":"CONTENT UNAVAILABLE")+"\\n"+currentPlaybackTitle()+" is unavailable right now.\\n"+action);
+        String kind=getIntent().getStringExtra("kind");String action="Live TV".equals(kind)?"Use LEFT or RIGHT to try another channel, or DOWN to open the TV guide.":"Press BACK to return to the list and choose another item.";liveInfoText.setText(("Live TV".equals(kind)?"CHANNEL OFFLINE":"CONTENT UNAVAILABLE")+"\n"+currentPlaybackTitle()+" is unavailable right now.\n"+action);
         liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xE6000000,0xF0000000}));
         liveInfoText.setAlpha(1f);
         liveInfoHandler.postDelayed(hideLiveInfo,8000);
@@ -493,7 +493,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private MainActivity.EpgProgram currentProgram(){String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";MainActivity.EpgProgram p=programFor(id);if(p==null&&MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size())p=programFor(MainActivity.liveProviderStreamIds.get(selectedChannel));return p;}
     private MainActivity.EpgProgram nextProgram(MainActivity.EpgProgram current){if(current==null)return null;String id=epgIds!=null&&selectedChannel<epgIds.size()?epgIds.get(selectedChannel):"";ArrayList<MainActivity.EpgProgram> list=(id==null||id.isEmpty())?null:MainActivity.epgByChannel.get(id);if(list==null&&MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size())list=MainActivity.epgByChannel.get(MainActivity.liveProviderStreamIds.get(selectedChannel));if(list==null)return null;MainActivity.EpgProgram best=null;for(MainActivity.EpgProgram p:list)if(p.start>=current.end&&(best==null||p.start<best.start))best=p;return best;}
-    private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return list.isEmpty()?null:list.get(0);}
+    private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return null;}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(fromBrowse){finish();return;}if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
