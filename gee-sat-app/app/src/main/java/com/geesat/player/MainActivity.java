@@ -72,6 +72,7 @@ public class MainActivity extends AppCompatActivity {
     private ArrayList<Stream> currentStreams;
     private boolean reopenStreamsAfterPlayer=false;
     private boolean browsingScreen=false;
+    private boolean autoResumeLastChannel=false;
 
     static class Playlist {
         String name,type,server,user,pass;
@@ -80,7 +81,7 @@ public class MainActivity extends AppCompatActivity {
     }
     static class Stream { String name,url,group,kind,seriesId,server,streamBase,user,pass,artwork,epgId,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);String requested=getIntent().getStringExtra("open_playlist_name");String last=requested==null||requested.isEmpty()?prefs.getString("last_playlist_name",""):requested;if(!last.isEmpty()){for(Playlist p:playlists)if(p.name.equals(last)){autoResumeLastChannel=requested==null||requested.isEmpty();loadPlaylist(p);break;}}}
     private void showDeviceOption(boolean firstRun){
         String[] modes={"Mobile","TV"};
         int detected=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION==((getResources().getConfiguration().uiMode)&android.content.res.Configuration.UI_MODE_TYPE_MASK)?1:0;
@@ -302,6 +303,7 @@ public class MainActivity extends AppCompatActivity {
         });
     }
     private void loadPlaylist(Playlist p){
+        prefs.edit().putString("last_playlist_name",p.name).apply();
         toast("Loading "+p.name+"…");
         io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
@@ -526,6 +528,7 @@ public class MainActivity extends AppCompatActivity {
         if(prefs.getInt("device_mode",0)==1){section.setFocusable(true);section.setFocusableInTouchMode(true);search.setFocusable(true);search.setFocusableInTouchMode(true);category.setFocusable(true);category.setFocusableInTouchMode(true);section.setId(View.generateViewId());search.setId(View.generateViewId());category.setId(View.generateViewId());section.setNextFocusDownId(search.getId());search.setNextFocusUpId(section.getId());search.setNextFocusDownId(category.getId());category.setNextFocusUpId(search.getId());}
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();browsingScreen=true;setContentView(panel);
+        if(autoResumeLastChannel){autoResumeLastChannel=false;final String savedUrl=prefs.getString("last_live_channel_url","");final String savedTitle=prefs.getString("last_live_channel_title","");Stream resume=null;for(Stream candidate:streams)if("Live TV".equals(candidate.kind)&&((!savedUrl.isEmpty()&&savedUrl.equals(candidate.url))||(!savedTitle.isEmpty()&&savedTitle.equals(candidate.name)))){resume=candidate;break;}if(resume==null)for(Stream candidate:streams)if("Live TV".equals(candidate.kind)){resume=candidate;break;}final Stream target=resume;if(target!=null)panel.postDelayed(()->{if(!isFinishing()){activeBrowseSection="Live TV";playStream(target);}},350);}
     }
     private void refreshBrowsePreview(){
         if(browsePanel==null||sharedPlayer==null)return;
@@ -582,7 +585,7 @@ public class MainActivity extends AppCompatActivity {
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();
         sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();
-        Intent playback=new Intent(this,PlayerActivity.class);playback.putExtra("keep_existing",true);playback.putExtra("kind",activeBrowseSection);playback.putExtra("url",url);startActivity(playback);
+        Intent playback=new Intent(this,PlayerActivity.class);playback.putExtra("keep_existing",true);playback.putExtra("kind",activeBrowseSection);playback.putExtra("url",url);int channelIndex=liveChannelUrls.indexOf(url);if("Live TV".equals(activeBrowseSection)&&channelIndex>=0){playback.putExtra("channel_index",channelIndex);prefs.edit().putString("last_live_channel_url",url).putString("last_live_channel_title",title).putInt("last_live_channel_index",channelIndex).apply();}startActivity(playback);
     }
     private EpgProgram currentProgramForStream(Stream st){
         if(st==null)return null;
@@ -618,7 +621,7 @@ public class MainActivity extends AppCompatActivity {
         }
         item.setFocusable(false);poster.setFocusable(false);
         item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
-        java.util.HashSet<String> initialFavorites=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));final boolean[] isFavorite={initialFavorites.contains(st.url)};TextView fav=new TextView(this);fav.setText(isFavorite[0]?"★":"☆");fav.setTextSize(30);fav.setGravity(Gravity.CENTER);fav.setTextColor(isFavorite[0]?0xffffd34e:MINT);fav.setBackgroundColor(Color.TRANSPARENT);fav.setTag("favorite_control");fav.setMinWidth(68);fav.setMinHeight(68);fav.setPadding(10,4,10,4);fav.setFocusable(true);fav.setFocusableInTouchMode(true);fav.setContentDescription(isFavorite[0]?"Remove from favorites":"Add to favorites");fav.setOnFocusChangeListener((v,focused)->fav.setTextColor(focused?Color.WHITE:(isFavorite[0]?0xffffd34e:MINT)));LinearLayout.LayoutParams favParams=new LinearLayout.LayoutParams(76,76);favParams.leftMargin=8;row.addView(fav,favParams);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);isFavorite[0]=false;toast("Removed from favorites");}else{f.add(st.url);isFavorite[0]=true;toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();fav.setText(isFavorite[0]?"★":"☆");fav.setTextColor(isFavorite[0]?0xffffd34e:MINT);fav.setContentDescription(isFavorite[0]?"Remove from favorites":"Add to favorites");if("Favorites".equals(activeBrowseSection)&&!isFavorite[0])row.post(()->row.setVisibility(View.GONE));});
+        java.util.HashSet<String> initialFavorites=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));final boolean[] isFavorite={initialFavorites.contains(st.url)};TextView fav=new TextView(this);fav.setText(isFavorite[0]?"★":"☆");fav.setTextSize(23);fav.setGravity(Gravity.CENTER);fav.setTextColor(isFavorite[0]?0xffffd34e:MINT);fav.setBackground(focusBackground(false));fav.setTag("favorite_control");fav.setPadding(4,4,4,4);fav.setFocusable(true);fav.setFocusableInTouchMode(true);fav.setContentDescription(isFavorite[0]?"Remove from favorites":"Add to favorites");fav.setOnFocusChangeListener((v,focused)->{fav.setTextColor(focused?Color.WHITE:(isFavorite[0]?0xffffd34e:MINT));fav.setBackground(focusBackground(focused));});LinearLayout.LayoutParams favParams=new LinearLayout.LayoutParams(52,52);favParams.leftMargin=8;row.addView(fav,favParams);fav.setOnClickListener(v->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(f.contains(st.url)){f.remove(st.url);isFavorite[0]=false;toast("Removed from favorites");}else{f.add(st.url);isFavorite[0]=true;toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();fav.setText(isFavorite[0]?"★":"☆");fav.setTextColor(isFavorite[0]?0xffffd34e:MINT);fav.setContentDescription(isFavorite[0]?"Remove from favorites":"Add to favorites");if("Favorites".equals(activeBrowseSection)&&!isFavorite[0])row.post(()->row.setVisibility(View.GONE));});
         list.addView(row);
     }
     private void loadArtwork(String address,ImageView view,String kind){
