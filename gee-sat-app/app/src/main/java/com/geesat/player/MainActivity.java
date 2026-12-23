@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         if(prefs!=null&&prefs.getInt("device_mode",0)==1&&event.getAction()==KeyEvent.ACTION_DOWN){
             int key=event.getKeyCode();
-            View[] order={preferredXmltvServer,preferredXmltvUser,preferredXmltvPass,preferredXmltv,name,type,server,username,password,savePlaylistButton};
+            View[] order={preferredXmltvServer,preferredXmltvUser,preferredXmltvPass,preferredXmltv,saveGuideButton,name,type,m3uOutput,server,username,password,savePlaylistButton};
             View focused=getCurrentFocus();
             int index=-1;
             for(int i=0;i<order.length;i++)if(order[i]==focused){index=i;break;}
