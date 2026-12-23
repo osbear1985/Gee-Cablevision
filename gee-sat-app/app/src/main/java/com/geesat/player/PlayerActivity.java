@@ -104,21 +104,6 @@ public class PlayerActivity extends AppCompatActivity {
                 runOnUiThread(()->{
                     showChannelOfflineNotice();
                     return;
-                    android.widget.TextView message=new android.widget.TextView(PlayerActivity.this);
-                    message.setText("Playback failed ("+error.errorCode+")\\n\\n"+diagnostic);
-                    message.setTextColor(Color.WHITE);
-                    message.setTextSize(14);
-                    message.setTextIsSelectable(true);
-                    int pad=(int)(20*getResources().getDisplayMetrics().density);
-                    message.setPadding(pad,pad,pad,pad);
-                    android.widget.ScrollView scroll=new android.widget.ScrollView(PlayerActivity.this);
-                    scroll.setFillViewport(true);
-                    scroll.addView(message);
-                    new android.app.AlertDialog.Builder(PlayerActivity.this)
-                        .setTitle("Playback diagnostic — credentials hidden")
-                        .setView(scroll)
-                        .setPositiveButton("OK",null)
-                        .show();
                 });
             }
             @Override public void onDeviceInfoChanged(DeviceInfo deviceInfo){
