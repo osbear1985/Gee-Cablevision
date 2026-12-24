@@ -300,6 +300,8 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(10,8,10,8);return t;}
+    private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
+
     private void showScreen(){
         android.widget.FrameLayout stage=new android.widget.FrameLayout(this);
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
