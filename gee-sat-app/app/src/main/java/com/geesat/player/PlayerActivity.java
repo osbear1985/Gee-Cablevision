@@ -305,6 +305,7 @@ public class PlayerActivity extends AppCompatActivity {
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0x44000000);stage.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(stage);
         detachPlayerView();
+        if(screen!=0){stage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));root.bringToFront();root.setBackgroundColor(0x55000000);}
         if(screen==0){
             android.widget.FrameLayout videoStage=new android.widget.FrameLayout(this);
             videoStage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -335,7 +336,7 @@ public class PlayerActivity extends AppCompatActivity {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,320));
-        LinearLayout.LayoutParams preview=new LinearLayout.LayoutParams(420,-1);preview.setMargins(8,8,12,8);top.addView(playerView,preview);
+        top.setBackgroundColor(0x99507090);
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
         String name=currentTitle();info.setPadding(6,8,12,8);info.addView(label(name,20,Color.WHITE));MainActivity.EpgProgram program=currentProgram();
         if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);String description=program.description==null||program.description.trim().isEmpty()?"No program description provided by the TV provider.":program.description;TextView desc=label(description,14,0xffd4e2f2);desc.setMaxLines(8);desc.setEllipsize(null);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
