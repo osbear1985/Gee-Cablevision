@@ -622,7 +622,7 @@ public class MainActivity extends AppCompatActivity {
         }
         item.setFocusable(false);poster.setFocusable(false);
         item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
-        row.setOnLongClickListener(v->{showFavoriteAction(st);return true;});
+        row.setOnLongClickListener(v->{showFavoriteAction(st);return true;});row.setOnKeyListener((v,key,event)->{if((key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||key==android.view.KeyEvent.KEYCODE_ENTER)&&event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){showFavoriteAction(st);return true;}return false;});
         list.addView(row);
     }
     private void loadArtwork(String address,ImageView view,String kind){
