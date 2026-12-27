@@ -42,7 +42,7 @@ public class PlayerActivity extends AppCompatActivity {
     private PlayerView playerView;
     private ImageButton aspectButton;
     private MediaRouteButton castButton;
-    private TextView liveInfoText;
+    private TextView liveInfoText, playbackClockText;
     private final Handler liveInfoHandler=new Handler(Looper.getMainLooper());
     private final Handler retryHandler=new Handler(Looper.getMainLooper());
     private Runnable retryPlayback=null;
@@ -287,6 +287,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if(screen==0){if(event.getRepeatCount()==0){if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT)switchLiveChannel(-1);else if(key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT)switchLiveChannel(1);else if(key==android.view.KeyEvent.KEYCODE_DPAD_UP){screen=1;showScreen();}else if(key==android.view.KeyEvent.KEYCODE_DPAD_DOWN){screen=2;showScreen();}}return true;}
             }
         }
+        if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&screen==0&&(event.getKeyCode()==android.view.KeyEvent.KEYCODE_DPAD_CENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)){showLiveInfoOverlay();return true;}
         return super.dispatchKeyEvent(event);
     }
     private long epoch(JSONObject o,String primary,String fallback){
@@ -413,7 +414,10 @@ public class PlayerActivity extends AppCompatActivity {
         android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(-1,dp(154),Gravity.BOTTOM);
         stage.addView(liveInfoText,lp);
         liveInfoText.bringToFront();
+        playbackClockText=new TextView(this);playbackClockText.setTextColor(Color.WHITE);playbackClockText.setTextSize(18);playbackClockText.setTypeface(null,1);playbackClockText.setPadding(dp(12),dp(8),dp(18),dp(8));playbackClockText.setBackgroundColor(0x66000000);
+        android.widget.FrameLayout.LayoutParams clockLp=new android.widget.FrameLayout.LayoutParams(-2,dp(42),Gravity.TOP|Gravity.RIGHT);stage.addView(playbackClockText,clockLp);playbackClockText.bringToFront();updatePlaybackClock();
     }
+    private void updatePlaybackClock(){if(playbackClockText==null)return;playbackClockText.setText(new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date()));playbackClockText.postDelayed(()->updatePlaybackClock(),30000);}
     private String currentPlaybackTitle(){try{MediaItem item=player.getCurrentMediaItem();if(item!=null&&item.mediaMetadata!=null&&item.mediaMetadata.title!=null)return item.mediaMetadata.title.toString();}catch(Exception ignored){}return currentTitle();}
     private void showChannelOfflineNotice(){
         if(liveInfoText==null)return;
@@ -424,17 +428,18 @@ public class PlayerActivity extends AppCompatActivity {
         liveInfoHandler.postDelayed(hideLiveInfo,8000);
     }
     private void showLiveInfoOverlay(){
-        if(liveInfoText==null||!"Live TV".equals(getIntent().getStringExtra("kind")))return;
+        if(liveInfoText==null)return;
         liveInfoHandler.removeCallbacks(hideLiveInfo);
-        MainActivity.EpgProgram program=currentProgram();
-        StringBuilder info=new StringBuilder(currentTitle());
+        String kind=getIntent().getStringExtra("kind");MainActivity.EpgProgram program="Live TV".equals(kind)?currentProgram():null;
+        StringBuilder info=new StringBuilder(currentPlaybackTitle());
         if(program!=null){
             info.append("\n").append(time(program.start)).append(" – ").append(time(program.end)).append("   NOW");
             info.append("\n").append(program.title);
             if(program.description!=null&&!program.description.trim().isEmpty())info.append("\n").append(program.description.trim());
             MainActivity.EpgProgram next=nextProgram(program);
             if(next!=null)info.append("\nNEXT  ").append(time(next.start)).append("  ").append(next.title);
-        }else info.append("\nProgram information unavailable");
+        }else if("Live TV".equals(kind))info.append("\nProgram information unavailable");
+        else info.append("\nPlayback information");
         liveInfoText.setText(info.toString());
         liveInfoText.setAlpha(1f);
         liveInfoHandler.postDelayed(hideLiveInfo,6000);
