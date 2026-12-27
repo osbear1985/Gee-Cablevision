@@ -48,7 +48,7 @@ public class PlayerActivity extends AppCompatActivity {
     private Runnable retryPlayback=null;
     private int retryDelayMs=3000;
     private int retryChannelIndex=-1;
-    private final Runnable hideLiveInfo=()->{if(liveInfoText!=null)liveInfoText.animate().alpha(0f).setDuration(450).start();};
+    private final Runnable hideLiveInfo=()->{if(liveInfoText!=null)liveInfoText.animate().alpha(0f).setDuration(450).start();if(playbackClockText!=null)playbackClockText.animate().alpha(0f).setDuration(450).start();};
     private int aspectMode=0;
     private boolean remoteLiveHlsApplied=false;
     private String originalLiveCastUrl=null;
@@ -421,7 +421,7 @@ public class PlayerActivity extends AppCompatActivity {
         stage.addView(liveInfoText,lp);
         liveInfoText.bringToFront();
         playbackClockText=new TextView(this);playbackClockText.setTextColor(Color.WHITE);playbackClockText.setTextSize(18);playbackClockText.setTypeface(null,1);playbackClockText.setPadding(dp(12),dp(8),dp(18),dp(8));playbackClockText.setBackgroundColor(0x66000000);
-        android.widget.FrameLayout.LayoutParams clockLp=new android.widget.FrameLayout.LayoutParams(-2,dp(42),Gravity.TOP|Gravity.RIGHT);stage.addView(playbackClockText,clockLp);playbackClockText.bringToFront();updatePlaybackClock();
+        android.widget.FrameLayout.LayoutParams clockLp=new android.widget.FrameLayout.LayoutParams(-2,dp(42),Gravity.TOP|Gravity.RIGHT);stage.addView(playbackClockText,clockLp);playbackClockText.setAlpha(0f);playbackClockText.bringToFront();updatePlaybackClock();
     }
     private void updatePlaybackClock(){if(playbackClockText==null)return;playbackClockText.setText(new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date()));playbackClockText.postDelayed(()->updatePlaybackClock(),30000);}
     private String currentPlaybackTitle(){try{MediaItem item=player.getCurrentMediaItem();if(item!=null&&item.mediaMetadata!=null&&item.mediaMetadata.title!=null)return item.mediaMetadata.title.toString();}catch(Exception ignored){}return currentTitle();}
