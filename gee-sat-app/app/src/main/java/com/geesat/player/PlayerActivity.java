@@ -54,7 +54,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String originalLiveCastUrl=null;
     private final String[] aspectNames={"Best Fit","Fit Screen","Fill","16:9","4:3","Center"};
     private GestureDetector channelGestureDetector;
-    private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private int nextGuideIndex=0; private boolean loadingGuide=false;
+    private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private View selectedCategoryView; private int nextGuideIndex=0; private boolean loadingGuide=false;
     private int screen=0;
     private int selectedChannel=0;
     private int previousChannelIndex=-1;
@@ -357,7 +357,7 @@ public class PlayerActivity extends AppCompatActivity {
             Button updateGuide=quickButton("UPDATE TV GUIDE");tools.addView(updateGuide,new LinearLayout.LayoutParams(0,-1,1));updateGuide.setOnClickListener(v->refreshTvGuide());
             Button settings=quickButton("SETTINGS");tools.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
         }else{
-            LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(210),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);
+            LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(210),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);if(selectedCategoryView!=null)selectedCategoryView.post(()->selectedCategoryView.requestFocus());
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button back=quickButton("MENU");back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(130),48));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
