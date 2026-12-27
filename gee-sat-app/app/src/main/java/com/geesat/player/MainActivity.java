@@ -671,7 +671,7 @@ public class MainActivity extends AppCompatActivity {
             }catch(Exception e){runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());}
         });
     }
-    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(BLUE);back.setOnClickListener(v->{browsingSeriesDetail=false;if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
+    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(MINT);back.setOnClickListener(v->{browsingSeriesDetail=false;if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
     private void openSeries(Stream series){
         browsingSeriesDetail=true;
         if(series.episodes!=null){
