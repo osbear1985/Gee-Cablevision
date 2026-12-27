@@ -344,7 +344,7 @@ public class PlayerActivity extends AppCompatActivity {
         if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);String description=program.description==null||program.description.trim().isEmpty()?"No program description provided by the TV provider.":program.description;TextView desc=label(description,14,0xffd4e2f2);desc.setMaxLines(8);desc.setEllipsize(null);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
         else {info.addView(label("Program information unavailable",14,0xffb9c9dc));info.addView(label("Program description will appear here when supplied by your TV provider.",14,0xffd4e2f2));}
         if(screen==2){
-            LinearLayout menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(18),dp(12),dp(18),dp(10));menu.setBackgroundColor(0xB9102036);root.addView(menu,new LinearLayout.LayoutParams(-1,-1));
+            LinearLayout menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(18),dp(12),dp(18),dp(10));menu.setBackgroundColor(0xB9102036);LinearLayout.LayoutParams menuParams=new LinearLayout.LayoutParams(-1,dp(190));menuParams.gravity=Gravity.BOTTOM;menuParams.bottomMargin=dp(22);root.addView(menu,menuParams);
             LinearLayout topMenu=new LinearLayout(this);topMenu.setOrientation(LinearLayout.HORIZONTAL);menu.addView(topMenu,new LinearLayout.LayoutParams(-1,dp(58)));
             Button guide=quickButton("TV GUIDE");topMenu.addView(guide,new LinearLayout.LayoutParams(dp(150),-1));guide.setOnClickListener(v->{screen=1;showScreen();});
             LinearLayout historyBox=new LinearLayout(this);historyBox.setOrientation(LinearLayout.HORIZONTAL);ScrollView historyScroll=new ScrollView(this);historyScroll.setHorizontalScrollBarEnabled(false);historyScroll.addView(historyBox);topMenu.addView(historyScroll,new LinearLayout.LayoutParams(0,-1,1));buildChannelHistory(historyBox);
@@ -352,11 +352,11 @@ public class PlayerActivity extends AppCompatActivity {
             View separator=new View(this);separator.setBackgroundColor(0x8876bfff);LinearLayout.LayoutParams sep=new LinearLayout.LayoutParams(-1,dp(2));sep.topMargin=dp(10);sep.bottomMargin=dp(12);menu.addView(separator,sep);
             LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);menu.addView(tools,new LinearLayout.LayoutParams(-1,dp(54)));
             Button search=quickButton("SEARCH");tools.addView(search,new LinearLayout.LayoutParams(0,-1,1));search.setOnClickListener(v->{MainActivity.returnSection="Live TV";finish();});
-            Button multi=quickButton("MULTI-VIEW");tools.addView(multi,new LinearLayout.LayoutParams(0,-1,1));multi.setOnClickListener(v->openMultiView());
-            Button favorite=quickButton(isCurrentFavorite()?"REMOVE FAVORITE":"ADD FAVORITE");tools.addView(favorite,new LinearLayout.LayoutParams(0,-1,1));favorite.setOnClickListener(v->toggleCurrentFavorite());
+            Button updatePlaylists=quickButton("UPDATE CHANNELS / PLAYLISTS");tools.addView(updatePlaylists,new LinearLayout.LayoutParams(0,-1,1));updatePlaylists.setOnClickListener(v->requestPlaylistRefresh());
+            Button updateGuide=quickButton("UPDATE TV GUIDE");tools.addView(updateGuide,new LinearLayout.LayoutParams(0,-1,1));updateGuide.setOnClickListener(v->refreshTvGuide());
             Button settings=quickButton("SETTINGS");tools.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
         }else{
-            LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);root.addView(timeline,new LinearLayout.LayoutParams(-1,0,1));buildTimeline(timeline);
+            LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(210),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button back=quickButton("MENU");back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(130),48));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
@@ -460,7 +460,11 @@ public class PlayerActivity extends AppCompatActivity {
     private void returnToSection(String section){MainActivity.returnSection=section;finish();}
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
-        for(String g:unique){if(!isEnabled(g))continue;TextView t=label(g,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setMinWidth(340);t.setPadding(18,8,14,8);t.setFocusable(true);t.setFocusableInTouchMode(true);t.setClickable(true);t.setBackground(makeBorder(0x99707070));t.setOnFocusChangeListener((v,focused)->t.setBackground(makeBorder(focused?0xDD0879B9:0x99707070)));categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=g;if(guideRows!=null){guideRows.removeAllViews();nextGuideIndex=0;if(guideScroll!=null)guideScroll.scrollTo(0,0);appendGuideRows(70);}});}
+        addGuideCategory("★ FAVORITES","__FAVORITES__");addGuideCategory("ALL CHANNELS","__ALL__");
+        for(String g:unique)if(isEnabled(g))addGuideCategory(g,g);
+    }
+    private void addGuideCategory(String title,String key){
+        TextView t=label(title,12,Color.WHITE);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setPadding(18,8,14,8);t.setFocusable(true);t.setFocusableInTouchMode(true);t.setClickable(true);t.setBackground(makeBorder(0x99707070));t.setOnFocusChangeListener((v,focused)->t.setBackground(makeBorder(focused?0xDD0879B9:0x99707070)));categoryRail.addView(t,new LinearLayout.LayoutParams(-1,54));t.setOnClickListener(v->{selectedCategory=key.equals("__ALL__")?null:key;if(guideRows!=null){guideRows.removeAllViews();nextGuideIndex=0;if(guideScroll!=null)guideScroll.scrollTo(0,0);appendGuideRows(urls==null?0:urls.size());}});
     }
     private String selectedCategory=null;
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
@@ -484,7 +488,7 @@ public class PlayerActivity extends AppCompatActivity {
         if(loadingGuide||guideRows==null||urls==null)return;loadingGuide=true;int added=0;
         while(nextGuideIndex<urls.size()&&added<amount){
             int i=nextGuideIndex++;String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";
-            if(!isEnabled(g)||(selectedCategory!=null&&!selectedCategory.equals(g)))continue;
+            if(!isEnabled(g)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals(g)))continue;
             final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,76));
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
             TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(180,-1));
@@ -502,6 +506,7 @@ public class PlayerActivity extends AppCompatActivity {
         float weight=(float)duration/(30f*60f*1000f);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(0.05f,weight));lp.setMargins(1,1,1,1);events.addView(box,lp);
     }
     private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
+    private boolean isFavoriteChannel(int index){return urls!=null&&index>=0&&index<urls.size()&&prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(urls.get(index));}
     private void manageCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
