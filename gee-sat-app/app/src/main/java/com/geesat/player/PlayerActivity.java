@@ -56,7 +56,7 @@ public class PlayerActivity extends AppCompatActivity {
     private GestureDetector channelGestureDetector;
     private LinearLayout root, guideRows, categoryRail; private ScrollView guideScroll; private View selectedCategoryView; private int nextGuideIndex=0; private boolean loadingGuide=false;
     private int screen=0;
-    private int selectedChannel=0;
+    private int selectedChannel=0, focusedGuideChannel=-1;
     private int previousChannelIndex=-1;
     private SharedPreferences prefs;
     private final int BG=Color.rgb(7,14,29), PANEL=0xCC102746, BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
@@ -470,7 +470,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void openContentPicker(){String[] choices={"Live TV","Movies","Series","Favorites"};new android.app.AlertDialog.Builder(this).setTitle("Go to content").setItems(choices,(d,which)->{MainActivity.returnSection=choices[which]; finish();}).setNegativeButton("Cancel",null).show();}
     private void returnToSection(String section){MainActivity.returnSection=section;finish();}
     private void selectGuideCategory(String key){selectedCategory=key.equals("__ALL__")?null:key;showScreen();}
-    private void showGuideFavoriteAction(){if(selectedChannel<0||urls==null||selectedChannel>=urls.size())return;boolean saved=isCurrentFavorite();new android.app.AlertDialog.Builder(this).setTitle(currentTitle()).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{toggleCurrentFavorite();screen=1;showScreen();}).show();}
+    private void showGuideFavoriteAction(){if(focusedGuideChannel>=0)selectedChannel=focusedGuideChannel;if(selectedChannel<0||urls==null||selectedChannel>=urls.size())return;boolean saved=isCurrentFavorite();new android.app.AlertDialog.Builder(this).setTitle(currentTitle()).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{toggleCurrentFavorite();screen=1;showScreen();}).show();}
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
         addGuideCategory("★ FAVORITES","__FAVORITES__");addGuideCategory("ALL CHANNELS","__ALL__");
@@ -510,7 +510,7 @@ public class PlayerActivity extends AppCompatActivity {
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
-            row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));row.setOnFocusChangeListener((v,focused)->row.setBackground(makeBorder(focused?0xDD0879B9:(i==selectedChannel?0xBB777777:0x99707070))));row.setOnLongClickListener(v->{selectedChannel=index;showGuideFavoriteAction();return true;});row.setOnClickListener(v->{if(index!=selectedChannel)previousChannelIndex=selectedChannel;selectedChannel=index;if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
+            row.setFocusable(true);row.setFocusableInTouchMode(true);row.setClickable(true);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));row.setOnFocusChangeListener((v,focused)->{if(focused)focusedGuideChannel=index;row.setBackground(makeBorder(focused?0xDD0879B9:(i==selectedChannel?0xBB777777:0x99707070)));});row.setOnLongClickListener(v->{selectedChannel=index;showGuideFavoriteAction();return true;});row.setOnClickListener(v->{if(index!=selectedChannel)previousChannelIndex=selectedChannel;selectedChannel=index;if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();if(urls!=null&&index>=0&&index<urls.size()){String channelUrl=urls.get(index);MediaItem.Builder mb=liveMediaItem(channelUrl);if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();}screen=0;showScreen();});added++;
         }
         loadingGuide=false;
     }
