@@ -498,7 +498,7 @@ public class PlayerActivity extends AppCompatActivity {
         if(loadingGuide||guideRows==null||urls==null)return;loadingGuide=true;int added=0;
         while(nextGuideIndex<urls.size()&&added<amount){
             int i=nextGuideIndex++;String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";
-            if(!isEnabled(g)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals("__SPORTS__")&&!selectedCategory.equals(g)))continue;
+            if(!isEnabled(g)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&selectedCategory.equals("__SPORTS__")&&!matchesSelectedSports(i,g))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals("__SPORTS__")&&!selectedCategory.equals(g)))continue;
             final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,76));
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
             TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(180,-1));
@@ -516,6 +516,7 @@ public class PlayerActivity extends AppCompatActivity {
         float weight=(float)duration/(30f*60f*1000f);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(0.05f,weight));lp.setMargins(1,1,1,1);events.addView(box,lp);
     }
     private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
+    private boolean matchesSelectedSports(int index,String group){String name=titles!=null&&index<titles.size()?titles.get(index):"";String value=(name+" "+group).toLowerCase(Locale.ROOT);java.util.Set<String> selected=prefs.getStringSet("sports_categories",new java.util.HashSet<>());for(String s:selected){String k=s.toLowerCase(Locale.ROOT);if(value.contains(k)||("combat sports".equals(k)&&(value.contains("ufc")||value.contains("boxing")||value.contains("wrestling")))||("motorsports".equals(k)&&(value.contains("racing")||value.contains("motor"))))return true;}return false;}
     private boolean isFavoriteChannel(int index){return urls!=null&&index>=0&&index<urls.size()&&prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(urls.get(index));}
     private void manageCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
