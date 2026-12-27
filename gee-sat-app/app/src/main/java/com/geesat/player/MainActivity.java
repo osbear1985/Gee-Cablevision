@@ -603,7 +603,7 @@ public class MainActivity extends AppCompatActivity {
         for(EpgProgram p:programs){if(p.start<=now&&p.end>now)return p;if(p.start>now&&(upcoming==null||p.start<upcoming.start))upcoming=p;}
         return upcoming;
     }
-    private void showFavoriteAction(Stream st){boolean saved=prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url);new android.app.AlertDialog.Builder(this).setTitle(st.name).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(saved)f.remove(st.url);else f.add(st.url);prefs.edit().putStringSet("favorites",f).apply();toast(saved?"Removed from Favorites":"Added to Favorites");if("Favorites".equals(activeBrowseSection))renderBrowseList();}).show();}
+    private void showFavoriteAction(Stream st){boolean saved=prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url);new android.app.AlertDialog.Builder(this).setTitle(st.name).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(saved)f.remove(st.url);else f.add(st.url);prefs.edit().putStringSet("favorites",f).apply();toast(saved?"Removed from Favorites":"Added to Favorites");if("Favorites".equals(activeBrowseSection)&&currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);}).show();}
     private void addStreamRow(LinearLayout list,Stream st){
         boolean live="Live TV".equals(st.kind);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);
