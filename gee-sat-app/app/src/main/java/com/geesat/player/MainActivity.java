@@ -72,6 +72,7 @@ public class MainActivity extends AppCompatActivity {
     private ArrayList<Stream> currentStreams;
     private boolean reopenStreamsAfterPlayer=false;
     private boolean browsingScreen=false;
+    private boolean browsingSeriesDetail=false;
     private boolean autoResumeLastChannel=false;
 
     static class Playlist {
@@ -465,6 +466,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override public void onBackPressed(){
+        if(browsingSeriesDetail){browsingSeriesDetail=false;browsingScreen=true;if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else super.onBackPressed();return;}
         if(browsingScreen){
             if("Live TV".equals(activeBrowseSection)){
                 Intent in=new Intent(this,PlayerActivity.class);
@@ -669,9 +671,12 @@ public class MainActivity extends AppCompatActivity {
             }catch(Exception e){runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());}
         });
     }
+    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(BLUE);back.setOnClickListener(v->{browsingSeriesDetail=false;if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
     private void openSeries(Stream series){
+        browsingSeriesDetail=true;
         if(series.episodes!=null){
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+            addSeriesBackButton(box,series);
             ScrollView sc=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);sc.addView(rows);box.addView(sc);
             for(Stream ep:series.episodes){TextView item=text(ep.name,15,Color.WHITE);item.setPadding(10,14,10,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->item.setBackground(focusBackground(focused)));rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(ep.url,ep.name));}
             if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,0,new LinearLayout.LayoutParams(-1,210));browsingScreen=true;setContentView(box);return;
@@ -690,6 +695,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showSeriesEpisodes(Stream series,JSONObject episodes,ArrayList<String> seasons,JSONObject details){
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(12,10,12,10);box.setBackgroundColor(PANEL);
+        addSeriesBackButton(box,series);
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,210));
         TextView heading=text(series.name,19,Color.WHITE);heading.setTypeface(null,1);box.addView(heading);
         Spinner season=new Spinner(this);season.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,seasons));box.addView(season,match(48));
