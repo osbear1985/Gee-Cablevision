@@ -469,6 +469,7 @@ public class MainActivity extends AppCompatActivity {
             if("Live TV".equals(activeBrowseSection)){
                 Intent in=new Intent(this,PlayerActivity.class);
                 in.putExtra("keep_existing",true);
+                in.putExtra("open_guide",true);
                 in.putExtra("kind","Live TV");
                 in.putExtra("url",sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null?sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString():"");
                 reopenStreamsAfterPlayer=true;
