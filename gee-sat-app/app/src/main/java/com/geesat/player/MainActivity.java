@@ -402,59 +402,57 @@ public class MainActivity extends AppCompatActivity {
     private long xmltvTime(String value){
         try{String v=value.trim();SimpleDateFormat f;if(v.matches(".*[+-]\\d{4}$"))f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);else{f=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);f.setTimeZone(TimeZone.getTimeZone("UTC"));}return f.parse(v).getTime();}catch(Exception e){return 0;}
     }
+    private String normalizeEpgName(String value){if(value==null)return "";return value.toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");}
     private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{
-        java.util.HashSet<String> wantedIds=new java.util.HashSet<>();
+        java.util.HashMap<String,Stream> wanted=new java.util.HashMap<>();
         for(Stream st:streams)if("Live TV".equals(st.kind)){
-            if(st.epgId!=null&&!st.epgId.trim().isEmpty())wantedIds.add(st.epgId.trim());
-            if(st.providerStreamId!=null&&!st.providerStreamId.trim().isEmpty())wantedIds.add(st.providerStreamId.trim());
+            if(st.epgId!=null&&!st.epgId.trim().isEmpty())wanted.put(st.epgId.trim(),st);
+            String normalized=normalizeEpgName(st.name);if(!normalized.isEmpty())wanted.put("name:"+normalized,st);
         }
-        if(wantedIds.isEmpty())return;
-        HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();
-        connection.setConnectTimeout(15000);connection.setReadTimeout(30000);
-        connection.setRequestProperty("User-Agent","GeeSat/1.0");
+        if(wanted.isEmpty())throw new Exception("No live channel identifiers found");
+        HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();connection.setConnectTimeout(20000);connection.setReadTimeout(60000);connection.setRequestProperty("User-Agent","GeeSat/1.0");
+        java.util.HashMap<String,String> aliasToPlaylistId=new java.util.HashMap<>();
         java.util.HashMap<String,ArrayList<EpgProgram>> parsed=new java.util.HashMap<>();
         try{
-            int code=connection.getResponseCode();
-            if(code<200||code>=300)throw new Exception("XMLTV HTTP "+code);
-            XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();
-            parser.setInput(connection.getInputStream(),null);
-            long now=System.currentTimeMillis(),minTime=now-6L*60*60*1000,maxTime=now+7L*24*60*60*1000;
-            int total=0,event=parser.getEventType();
-            String id=null,start=null,stop=null,title=null,desc=null,field=null;
-            while(event!=XmlPullParser.END_DOCUMENT&&total<10000){
+            int code=connection.getResponseCode();if(code<200||code>=300)throw new Exception("XMLTV HTTP "+code);
+            XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(connection.getInputStream(),null);
+            long now=System.currentTimeMillis(),minTime=now-12L*60*60*1000,maxTime=now+14L*24*60*60*1000;
+            int event=parser.getEventType(),total=0;String channelId=null,programmeId=null,startTime=null,stopTime=null,title=null,desc=null,field=null;boolean inChannel=false;
+            while(event!=XmlPullParser.END_DOCUMENT&&total<30000){
                 if(event==XmlPullParser.START_TAG){
                     String tag=parser.getName();
-                    if(tag.equals("programme")){
-                        id=parser.getAttributeValue(null,"channel");
-                        start=parser.getAttributeValue(null,"start");
-                        stop=parser.getAttributeValue(null,"stop");
-                        title="";desc="";
-                    }else if((tag.equals("title")||tag.equals("desc"))&&id!=null&&wantedIds.contains(id)){
-                        field=tag;
-                    }
+                    if("channel".equals(tag)){channelId=parser.getAttributeValue(null,"id");inChannel=true;}
+                    else if("programme".equals(tag)){programmeId=parser.getAttributeValue(null,"channel");startTime=parser.getAttributeValue(null,"start");stopTime=parser.getAttributeValue(null,"stop");title="";desc="";inChannel=false;}
+                    else if(inChannel&&"display-name".equals(tag))field="display-name";
+                    else if(!inChannel&&("title".equals(tag)||"desc".equals(tag)))field=tag;
                 }else if(event==XmlPullParser.TEXT&&field!=null){
-                    if(field.equals("title")&&title.length()<500)title+=parser.getText();
-                    else if(field.equals("desc")&&desc.length()<1200)desc+=parser.getText();
+                    String value=parser.getText()==null?"":parser.getText().trim();
+                    if("display-name".equals(field)&&channelId!=null&&!value.isEmpty()){
+                        String normalized=normalizeEpgName(value);
+                        for(Stream st:streams)if("Live TV".equals(st.kind)&&normalizeEpgName(st.name).equals(normalized)){aliasToPlaylistId.put(channelId,st.epgId==null||st.epgId.trim().isEmpty()?"name:"+normalized:st.epgId.trim());break;}
+                    }else if("title".equals(field)&&title!=null&&title.length()<1000)title+=value;
+                    else if("desc".equals(field)&&desc!=null&&desc.length()<3000)desc+=value;
                 }else if(event==XmlPullParser.END_TAG){
-                    String tag=parser.getName();
-                    if(tag.equals("title")||tag.equals("desc"))field=null;
-                    else if(tag.equals("programme")){
-                        if(id!=null&&wantedIds.contains(id)){
-                            long s=xmltvTime(start),e=xmltvTime(stop);
-                            if(s>0&&e>s&&e>=minTime&&s<=maxTime){
-                                ArrayList<EpgProgram> list=parsed.get(id);
-                                if(list==null){list=new ArrayList<>();parsed.put(id,list);}
-                                list.add(new EpgProgram(s,e,title==null?"":title,desc==null?"":desc));
-                                total++;
-                            }
+                    String tag=parser.getName();if("display-name".equals(tag)||"title".equals(tag)||"desc".equals(tag))field=null;
+                    else if("channel".equals(tag)){channelId=null;inChannel=false;}
+                    else if("programme".equals(tag)){
+                        String target=programmeId;
+                        if(!wanted.containsKey(target)&&aliasToPlaylistId.containsKey(programmeId))target=aliasToPlaylistId.get(programmeId);
+                        if(target!=null&&wanted.containsKey(target)){
+                            long st=xmltvTime(startTime),en=xmltvTime(stopTime);
+                            if(st>0&&en>st&&en>=minTime&&st<=maxTime){ArrayList<EpgProgram> list=parsed.get(target);if(list==null){list=new ArrayList<>();parsed.put(target,list);}list.add(new EpgProgram(st,en,title==null?"":title,desc==null?"":desc));total++;}
                         }
-                        id=null;start=null;stop=null;title=null;desc=null;field=null;
+                        programmeId=null;startTime=null;stopTime=null;title=null;desc=null;field=null;
                     }
                 }
                 event=parser.next();
             }
-            if(parsed.isEmpty())throw new Exception("XMLTV contained no matching recent programmes");
-            epgByChannel.clear();epgByChannel.putAll(parsed);
+            if(parsed.isEmpty())throw new Exception("XMLTV loaded but no channel IDs or names matched this playlist");
+            for(ArrayList<EpgProgram> list:parsed.values())java.util.Collections.sort(list,(a,b)->Long.compare(a.start,b.start));
+            for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:parsed.entrySet()){
+                MainActivity.epgByChannel.put(entry.getKey(),entry.getValue());
+                Stream st=wanted.get(entry.getKey());if(st!=null&&st.epgId!=null&&!st.epgId.isEmpty())MainActivity.epgByChannel.put(st.epgId,entry.getValue());
+            }
         }finally{connection.disconnect();}
     }
     private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
