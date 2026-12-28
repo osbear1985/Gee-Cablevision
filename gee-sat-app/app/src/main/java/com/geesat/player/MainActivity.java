@@ -585,7 +585,7 @@ public class MainActivity extends AppCompatActivity {
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         MediaItem item=new MediaItem.Builder().setUri(url).setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build()).build();
         sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();
-        Intent playback=new Intent(this,PlayerActivity.class);playback.putExtra("keep_existing",true);playback.putExtra("kind",activeBrowseSection);playback.putExtra("url",url);int channelIndex=liveChannelUrls.indexOf(url);if("Live TV".equals(activeBrowseSection)&&channelIndex>=0){playback.putExtra("channel_index",channelIndex);prefs.edit().putString("last_live_channel_url",url).putString("last_live_channel_title",title).putInt("last_live_channel_index",channelIndex).apply();}startActivity(playback);
+        returnSection=activeBrowseSection;Intent playback=new Intent(this,PlayerActivity.class);playback.putExtra("keep_existing",true);playback.putExtra("kind",activeBrowseSection);playback.putExtra("url",url);int channelIndex=liveChannelUrls.indexOf(url);if("Live TV".equals(activeBrowseSection)&&channelIndex>=0){playback.putExtra("channel_index",channelIndex);prefs.edit().putString("last_live_channel_url",url).putString("last_live_channel_title",title).putInt("last_live_channel_index",channelIndex).apply();}startActivity(playback);
     }
     private EpgProgram currentProgramForStream(Stream st){
         if(st==null)return null;
