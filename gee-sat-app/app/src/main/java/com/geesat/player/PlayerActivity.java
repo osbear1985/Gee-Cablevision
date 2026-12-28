@@ -269,10 +269,19 @@ public class PlayerActivity extends AppCompatActivity {
         retryHandler.postDelayed(retryPlayback,retryDelayMs);
     }
     private void persistSelectedChannel(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;android.content.SharedPreferences p=getSharedPreferences("geesat_playlists",MODE_PRIVATE);p.edit().putInt("last_live_channel_index",selectedChannel).putString("last_live_channel_url",urls.get(selectedChannel)).putString("last_live_channel_title",titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"").apply();addChannelHistory();}
+    private int findNextChannelInCurrentGuideCategory(int start,int direction){
+        if(urls==null||urls.isEmpty())return -1;
+        boolean favoritesOnly="__FAVORITES__".equals(selectedCategory);
+        for(int step=1;step<=urls.size();step++){
+            int index=((start+direction*step)%urls.size()+urls.size())%urls.size();
+            if(isChannelEnabled(index)&&(!favoritesOnly||isFavoriteChannel(index)))return index;
+        }
+        return -1;
+    }
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
-        int next=findNextEnabledChannel(selectedChannel,direction);
-        if(next<0||next==selectedChannel){toast("No other enabled channel is available");return;}
+        int next=findNextChannelInCurrentGuideCategory(selectedChannel,direction);
+        if(next<0||next==selectedChannel){toast("__FAVORITES__".equals(selectedCategory)?"No other favorite channel is available":"No other enabled channel is available");return;}
         previousChannelIndex=selectedChannel;
         selectedChannel=next;
         if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();
