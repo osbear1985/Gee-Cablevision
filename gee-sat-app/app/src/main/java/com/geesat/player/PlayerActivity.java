@@ -38,6 +38,7 @@ import java.util.concurrent.Executors;
 
 public class PlayerActivity extends AppCompatActivity {
     private boolean fromBrowse=false;
+    private boolean returnToPriorScreenAfterFavorite=false;
     private CastPlayer player;
     private PlayerView playerView;
     private ImageButton aspectButton;
@@ -374,7 +375,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void addChannelHistory(){if(titles==null||selectedChannel<0||selectedChannel>=titles.size())return;String name=titles.get(selectedChannel);ArrayList<String> h=readChannelHistory();h.remove(name);h.add(0,name);while(h.size()>10)h.remove(h.size()-1);JSONArray a=new JSONArray();for(String x:h)a.put(x);prefs.edit().putString("channel_history",a.toString()).apply();}
     private void playChannelAt(int index){if(urls==null||index<0||index>=urls.size())return;selectedChannel=index;persistSelectedChannel();MediaItem.Builder mb=liveMediaItem(urls.get(index));if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();screen=0;showScreen();}
     private boolean isCurrentFavorite(){java.util.Set<String> f=favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>());return urls!=null&&selectedChannel>=0&&selectedChannel<urls.size()&&f.contains(urls.get(selectedChannel));}
-    private void toggleCurrentFavorite(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;java.util.HashSet<String> f=new java.util.HashSet<>(favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>()));String url=urls.get(selectedChannel);if(f.contains(url)){f.remove(url);toast("Removed from favorites");}else{f.add(url);toast("Added to favorites");}favoritesPrefs.edit().putStringSet("favorites",f).apply();screen=1;showScreen();}
+    private void toggleCurrentFavorite(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;java.util.HashSet<String> f=new java.util.HashSet<>(favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>()));String url=urls.get(selectedChannel);if(f.contains(url)){f.remove(url);toast("Removed from favorites");}else{f.add(url);toast("Added to favorites");}favoritesPrefs.edit().putStringSet("favorites",f).apply();returnToPriorScreenAfterFavorite=true;screen=1;showScreen();}
     private void openMultiView(){new android.app.AlertDialog.Builder(this).setTitle("Multi-view").setMessage("Multi-view layout is not yet wired to multiple player surfaces.").setPositiveButton("OPEN TV GUIDE",(d,w)->{screen=1;showScreen();}).setNegativeButton("CANCEL",null).show();}
     private void requestPlaylistRefresh(){new android.app.AlertDialog.Builder(this).setTitle("Update channels / playlists").setMessage("Open the playlist manager so you can reload the saved playlist from its provider?").setNegativeButton("CANCEL",null).setPositiveButton("UPDATE",(d,w)->{MainActivity.returnSection="Live TV";Intent i=new Intent(this,MainActivity.class);i.putExtra("open_playlist_manager",true);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);finish();}).show();}
     private void refreshTvGuide(){MainActivity.epgByChannel.clear();epgFallbackStarted=false;loadProviderEpgFallback();toast("Refreshing available TV guide information…");if(screen==1)showScreen();}
@@ -475,7 +476,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void openContentPicker(){String[] choices={"Live TV","Movies","Series","Favorites"};new android.app.AlertDialog.Builder(this).setTitle("Go to content").setItems(choices,(d,which)->{MainActivity.returnSection=choices[which]; finish();}).setNegativeButton("Cancel",null).show();}
     private void returnToSection(String section){MainActivity.returnSection=section;finish();}
     private void selectGuideCategory(String key){selectedCategory=key.equals("__ALL__")?null:key;showScreen();}
-    private void showGuideFavoriteAction(){if(focusedGuideChannel>=0)selectedChannel=focusedGuideChannel;if(selectedChannel<0||urls==null||selectedChannel>=urls.size())return;boolean saved=isCurrentFavorite();new android.app.AlertDialog.Builder(this).setTitle(currentTitle()).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{toggleCurrentFavorite();screen=1;showScreen();}).show();}
+    private void showGuideFavoriteAction(){if(focusedGuideChannel>=0)selectedChannel=focusedGuideChannel;if(selectedChannel<0||urls==null||selectedChannel>=urls.size())return;boolean saved=isCurrentFavorite();new android.app.AlertDialog.Builder(this).setTitle(currentTitle()).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->toggleCurrentFavorite()).show();}
     private void buildCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
         addGuideCategory("★ FAVORITES","__FAVORITES__");if(prefs.getBoolean("show_all_channels",true))addGuideCategory("ALL CHANNELS","__ALL__");
@@ -553,7 +554,7 @@ public class PlayerActivity extends AppCompatActivity {
     private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return null;}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
-    @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(fromBrowse){finish();return;}if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
+    @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;finish();return;}if(fromBrowse){finish();return;}if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
     @Override protected void onDestroy(){liveInfoHandler.removeCallbacks(hideLiveInfo);if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);epgExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onStop(){super.onStop();
         // Keep the shared player alive while the user browses other Gee Sat sections.
