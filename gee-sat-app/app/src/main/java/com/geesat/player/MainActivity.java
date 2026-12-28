@@ -389,7 +389,7 @@ public class MainActivity extends AppCompatActivity {
             final int maxPlaylistEntries=35000;
             while(out.size()<maxPlaylistEntries&&(line=reader.readLine())!=null){
                 line=line.trim();
-                if(line.startsWith("#EXTM3U")){int x=line.indexOf("x-tvg-url=\"");if(x<0)x=line.indexOf("url-tvg=\"");if(x>=0){int q=line.indexOf("\"",x)+1,z=line.indexOf("\"",q);if(z>q)xmltvUrl=line.substring(q,z);}}else if(line.startsWith("#EXTINF")){
+                if(line.startsWith("#EXTM3U")){java.util.regex.Matcher xm=java.util.regex.Pattern.compile("(?i)(?:x-tvg-url|url-tvg)\\s*=\\s*[\\\"\\\']([^\\\"\\\']+)[\\\"\\\']").matcher(line);if(xm.find())xmltvUrl=xm.group(1).trim();}else if(line.startsWith("#EXTINF")){
                     int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
                     int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;out.add(item);title="Channel";logo="";epgId="";}
@@ -429,7 +429,7 @@ public class MainActivity extends AppCompatActivity {
                     String value=parser.getText()==null?"":parser.getText().trim();
                     if("display-name".equals(field)&&channelId!=null&&!value.isEmpty()){
                         String normalized=normalizeEpgName(value);
-                        for(Stream st:streams)if("Live TV".equals(st.kind)&&normalizeEpgName(st.name).equals(normalized)){aliasToPlaylistId.put(channelId,st.epgId==null||st.epgId.trim().isEmpty()?"name:"+normalized:st.epgId.trim());break;}
+                        for(Stream st:streams)if("Live TV".equals(st.kind)){String playlistName=normalizeEpgName(st.name);boolean same=playlistName.equals(normalized)||(!playlistName.isEmpty()&&!normalized.isEmpty()&&(playlistName.endsWith(" "+normalized)||normalized.endsWith(" "+playlistName)));if(same){aliasToPlaylistId.put(channelId,st.epgId==null||st.epgId.trim().isEmpty()?"name:"+playlistName:st.epgId.trim());break;}}
                     }else if("title".equals(field)&&title!=null&&title.length()<1000)title+=value;
                     else if("desc".equals(field)&&desc!=null&&desc.length()<3000)desc+=value;
                 }else if(event==XmlPullParser.END_TAG){
