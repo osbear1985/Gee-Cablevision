@@ -87,7 +87,7 @@ public class MainActivity extends AppCompatActivity {
         String[] modes={"Mobile","TV"};
         int detected=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION==((getResources().getConfiguration().uiMode)&android.content.res.Configuration.UI_MODE_TYPE_MASK)?1:0;
         int saved=prefs.getInt("device_mode",detected);final int[] choice={saved};
-        new AlertDialog.Builder(this).setTitle("Device Option").setMessage("Choose the layout that best matches your device. You can change this later.").setSingleChoiceItems(modes,saved,(d,w)->choice[0]=w).setPositiveButton("SAVE",(d,w)->{prefs.edit().putInt("device_mode",choice[0]).apply();applyDeviceMode();toast(choice[0]==1?"TV mode saved":"Mobile mode saved");}).setNegativeButton(firstRun?"Use detected device":"Cancel",(d,w)->{if(firstRun){prefs.edit().putInt("device_mode",detected).apply();applyDeviceMode();}}).setCancelable(!firstRun).show();
+        showTranslucentDialog(new AlertDialog.Builder(this).setTitle("Device Option").setMessage("Choose the layout that best matches your device. You can change this later.").setSingleChoiceItems(modes,saved,(d,w)->choice[0]=w).setPositiveButton("SAVE",(d,w)->{prefs.edit().putInt("device_mode",choice[0]).apply();applyDeviceMode();toast(choice[0]==1?"TV mode saved":"Mobile mode saved");}).setNegativeButton(firstRun?"Use detected device":"Cancel",(d,w)->{if(firstRun){prefs.edit().putInt("device_mode",detected).apply();applyDeviceMode();}}).setCancelable(!firstRun).create());
     }
     private void applyDeviceMode(){getWindow().getDecorView().setFocusableInTouchMode(true);getWindow().getDecorView().requestFocus();}
 
@@ -292,7 +292,7 @@ public class MainActivity extends AppCompatActivity {
             LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.CENTER_VERTICAL); card.addView(actions,match(48));
             Button open=button("OPEN"); open.setTextSize(12); LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,44,1); op.rightMargin=5; actions.addView(open,op); styleTvAction(open); open.setOnClickListener(v->loadPlaylist(playlists.get(index)));
             Button edit=button("EDIT"); edit.setTextSize(12); edit.setTextColor(Color.WHITE); edit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff40516a)); LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,44,1); ep.rightMargin=5; actions.addView(edit,ep); styleTvAction(edit); edit.setOnClickListener(v->beginEditPlaylist(index));
-            Button del=button("REMOVE"); del.setTextSize(12); del.setTextColor(Color.WHITE); del.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff713b48)); actions.addView(del,new LinearLayout.LayoutParams(0,44,1)); styleTvAction(del); del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Remove "+p.name+"?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{playlists.remove(index);if(editingPlaylistIndex==index)cancelPlaylistEdit();else if(editingPlaylistIndex>index)editingPlaylistIndex--;persist();renderSaved();}).show());
+            Button del=button("REMOVE"); del.setTextSize(12); del.setTextColor(Color.WHITE); del.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff713b48)); actions.addView(del,new LinearLayout.LayoutParams(0,44,1)); styleTvAction(del); del.setOnClickListener(v->showTranslucentDialog(new AlertDialog.Builder(this).setMessage("Remove "+p.name+"?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{playlists.remove(index);if(editingPlaylistIndex==index)cancelPlaylistEdit();else if(editingPlaylistIndex>index)editingPlaylistIndex--;persist();renderSaved();}).show());
         }
     }
     private void styleTvAction(Button b){
@@ -601,7 +601,8 @@ public class MainActivity extends AppCompatActivity {
         for(EpgProgram p:programs){if(p.start<=now&&p.end>now)return p;if(p.start>now&&(upcoming==null||p.start<upcoming.start))upcoming=p;}
         return upcoming;
     }
-    private void showFavoriteAction(Stream st){boolean saved=prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url);new android.app.AlertDialog.Builder(this).setTitle(st.name).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(saved)f.remove(st.url);else f.add(st.url);prefs.edit().putStringSet("favorites",f).apply();toast(saved?"Removed from Favorites":"Added to Favorites");if("Favorites".equals(activeBrowseSection)&&currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);}).show();}
+    private void showTranslucentDialog(AlertDialog dialog){dialog.setOnShowListener(v->{if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xB810243D));});dialog.create());}
+    private void showFavoriteAction(Stream st){boolean saved=prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url);showTranslucentDialog(new AlertDialog.Builder(this).setTitle(st.name).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(saved)f.remove(st.url);else f.add(st.url);prefs.edit().putStringSet("favorites",f).apply();toast(saved?"Removed from Favorites":"Added to Favorites");if("Favorites".equals(activeBrowseSection)&&currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);}).create());}
     private void addStreamRow(LinearLayout list,Stream st){
         boolean live="Live TV".equals(st.kind);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);
@@ -665,7 +666,7 @@ public class MainActivity extends AppCompatActivity {
                 String genre=info.optString("genre","");String released=info.optString("releasedate",info.optString("releaseDate",""));
                 String rating=info.optString("rating","");String duration=info.optString("duration","");String director=info.optString("director","");
                 String details=plot+(genre.isEmpty()?"":"\n\nGenre: "+genre)+(released.isEmpty()?"":"\nRelease: "+released)+(duration.isEmpty()?"":"\nRuntime: "+duration)+(rating.isEmpty()?"":"\nRating: "+rating)+(director.isEmpty()?"":"\nDirector: "+director);
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());
+                runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());
             }catch(Exception e){runOnUiThread(()->new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).show());}
         });
     }
@@ -708,6 +709,6 @@ public class MainActivity extends AppCompatActivity {
         render.run();browsingScreen=true;setContentView(box);
     }
     private String safeEncode(String s){try{return enc(s);}catch(Exception e){return s;}}
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).create());}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
 }
