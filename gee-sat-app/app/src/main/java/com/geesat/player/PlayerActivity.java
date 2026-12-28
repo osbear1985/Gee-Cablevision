@@ -162,10 +162,13 @@ public class PlayerActivity extends AppCompatActivity {
         if(!fromBrowse){
             if("Live TV".equals(getIntent().getStringExtra("kind"))&&urls!=null&&!urls.isEmpty()){
                 selectedChannel=Math.max(0,Math.min(selectedChannel,urls.size()-1));
-                String selectedUrl=urls.get(selectedChannel);
-                MediaItem.Builder mb=liveMediaItem(selectedUrl);
-                if(titles!=null&&selectedChannel<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(selectedChannel)).build());
-                player.setMediaItem(mb.build());
+                if(!isChannelEnabled(selectedChannel))selectedChannel=findNextEnabledChannel(selectedChannel-1,1);
+                if(selectedChannel>=0&&isChannelEnabled(selectedChannel)){
+                    String selectedUrl=urls.get(selectedChannel);
+                    MediaItem.Builder mb=liveMediaItem(selectedUrl);
+                    if(titles!=null&&selectedChannel<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(selectedChannel)).build());
+                    player.setMediaItem(mb.build());
+                }else toast("No channel categories are enabled");
             }else if(url!=null&&!url.isEmpty())player.setMediaItem(MediaItem.fromUri(url));
             player.prepare();player.play();
         }
@@ -267,8 +270,8 @@ public class PlayerActivity extends AppCompatActivity {
     private void persistSelectedChannel(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;android.content.SharedPreferences p=getSharedPreferences("geesat_playlists",MODE_PRIVATE);p.edit().putInt("last_live_channel_index",selectedChannel).putString("last_live_channel_url",urls.get(selectedChannel)).putString("last_live_channel_title",titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"").apply();addChannelHistory();}
     private void switchLiveChannel(int direction){
         if(urls==null||urls.isEmpty())return;
-        int next=(selectedChannel+direction+urls.size())%urls.size();
-        if(next==selectedChannel)return;
+        int next=findNextEnabledChannel(selectedChannel,direction);
+        if(next<0||next==selectedChannel){toast("No other enabled channel is available");return;}
         previousChannelIndex=selectedChannel;
         selectedChannel=next;
         if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);retryDelayMs=3000;persistSelectedChannel();
@@ -380,7 +383,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void buildChannelHistory(LinearLayout box){ArrayList<String> history=readChannelHistory();for(String item:history){Button b=quickButton(item);box.addView(b,new LinearLayout.LayoutParams(dp(170),-1));b.setOnClickListener(v->{int index=titles==null?-1:titles.indexOf(item);if(index>=0)playChannelAt(index);});}if(history.isEmpty()){TextView empty=label("No recent channels",13,0xffc8d8e8);empty.setGravity(Gravity.CENTER);box.addView(empty,new LinearLayout.LayoutParams(dp(220),-1));}}
     private ArrayList<String> readChannelHistory(){ArrayList<String> out=new ArrayList<>();String raw=prefs.getString("channel_history","");if(!raw.isEmpty())try{JSONArray a=new JSONArray(raw);for(int i=0;i<a.length();i++)out.add(a.optString(i));}catch(Exception ignored){}return out;}
     private void addChannelHistory(){if(titles==null||selectedChannel<0||selectedChannel>=titles.size())return;String name=titles.get(selectedChannel);ArrayList<String> h=readChannelHistory();h.remove(name);h.add(0,name);while(h.size()>10)h.remove(h.size()-1);JSONArray a=new JSONArray();for(String x:h)a.put(x);prefs.edit().putString("channel_history",a.toString()).apply();}
-    private void playChannelAt(int index){if(urls==null||index<0||index>=urls.size())return;selectedChannel=index;persistSelectedChannel();MediaItem.Builder mb=liveMediaItem(urls.get(index));if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();screen=0;showScreen();}
+    private void playChannelAt(int index){if(urls==null||index<0||index>=urls.size()||!isChannelEnabled(index)){toast("That channel category is hidden");return;}selectedChannel=index;persistSelectedChannel();MediaItem.Builder mb=liveMediaItem(urls.get(index));if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();screen=0;showScreen();}
     private boolean isCurrentFavorite(){java.util.Set<String> f=favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>());return urls!=null&&selectedChannel>=0&&selectedChannel<urls.size()&&f.contains(urls.get(selectedChannel));}
     private void toggleCurrentFavorite(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;java.util.HashSet<String> f=new java.util.HashSet<>(favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>()));String url=urls.get(selectedChannel);if(f.contains(url)){f.remove(url);toast("Removed from favorites");}else{f.add(url);toast("Added to favorites");}favoritesPrefs.edit().putStringSet("favorites",f).apply();returnToPriorScreenAfterFavorite=true;screen=1;showScreen();}
     private void showTranslucentDialog(android.app.AlertDialog dialog){dialog.setOnShowListener(v->{if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xB810243D));});dialog.show();}
@@ -533,6 +536,8 @@ public class PlayerActivity extends AppCompatActivity {
         float weight=(float)duration/(30f*60f*1000f);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,Math.max(0.05f,weight));lp.setMargins(1,1,1,1);events.addView(box,lp);
     }
     private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
+    private boolean isChannelEnabled(int index){if(urls==null||index<0||index>=urls.size())return false;String category=groups!=null&&index<groups.size()?groups.get(index):"Uncategorized";return isEnabled(category);}
+    private int findNextEnabledChannel(int start,int direction){if(urls==null||urls.isEmpty())return -1;int count=urls.size();for(int step=1;step<=count;step++){int index=((start+direction*step)%count+count)%count;if(isChannelEnabled(index))return index;}return -1;}
     private boolean matchesSelectedSports(int index,String group){String name=titles!=null&&index<titles.size()?titles.get(index):"";String value=(name+" "+group).toLowerCase(Locale.ROOT);java.util.Set<String> selected=prefs.getStringSet("sports_categories",new java.util.HashSet<>());for(String s:selected){String k=s.toLowerCase(Locale.ROOT);if(value.contains(k)||("combat sports".equals(k)&&(value.contains("ufc")||value.contains("boxing")||value.contains("wrestling")))||("motorsports".equals(k)&&(value.contains("racing")||value.contains("motor"))))return true;}return false;}
     private boolean isFavoriteChannel(int index){return urls!=null&&index>=0&&index<urls.size()&&favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>()).contains(urls.get(index));}
     private void manageCategories(){
