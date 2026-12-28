@@ -138,8 +138,15 @@ public class PlayerActivity extends AppCompatActivity {
         });
         playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
         if(isLiveTvPlayback()){
+            // Live TV uses dedicated channel-switch controls, not VOD seeking.
             playerView.setShowRewindButton(false);
             playerView.setShowFastForwardButton(false);
+        }else{
+            // Movies and series are single-item playback: keep seeking, hide item navigation.
+            playerView.setShowPreviousButton(false);
+            playerView.setShowNextButton(false);
+            playerView.setShowRewindButton(true);
+            playerView.setShowFastForwardButton(true);
         }
         channelGestureDetector=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent event){return true;}
