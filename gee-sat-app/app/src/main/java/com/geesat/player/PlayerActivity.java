@@ -58,7 +58,7 @@ public class PlayerActivity extends AppCompatActivity {
     private int screen=0;
     private int selectedChannel=0, focusedGuideChannel=-1;
     private int previousChannelIndex=-1;
-    private SharedPreferences prefs;
+    private SharedPreferences prefs, favoritesPrefs;
     private final int BG=Color.rgb(7,14,29), PANEL=0xCC102746, BLUE=Color.rgb(30,116,207), MINT=Color.rgb(70,225,220);
     private ArrayList<String> urls,titles,groups,epgIds;
     private final ExecutorService epgExecutor=Executors.newFixedThreadPool(6);
@@ -71,7 +71,7 @@ public class PlayerActivity extends AppCompatActivity {
         if((url==null||url.isEmpty())&&!fromBrowse){finish();return;}
         urls=MainActivity.liveChannelUrls; titles=MainActivity.liveChannelTitles; groups=MainActivity.liveChannelGroups; epgIds=MainActivity.liveChannelEpgIds;
         selectedChannel=getIntent().getIntExtra("channel_index",getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("last_live_channel_index",0));
-        prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);
+        prefs=getSharedPreferences("geesat_guide_categories",MODE_PRIVATE);favoritesPrefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(MainActivity.sharedPlayer==null)MainActivity.sharedPlayer=new androidx.media3.exoplayer.ExoPlayer.Builder(getApplicationContext()).build();
         if(MainActivity.sharedCastPlayer==null)MainActivity.sharedCastPlayer=new CastPlayer.Builder(this).setLocalPlayer(MainActivity.sharedPlayer).build();
@@ -215,8 +215,12 @@ public class PlayerActivity extends AppCompatActivity {
                         }
                     }
                     if(!parsed.isEmpty()){
-                        java.util.Collections.sort(parsed,(x,y)->Long.compare(x.start,y.start));
                         String key=(epgId==null||epgId.isEmpty())?streamId:epgId;
+                        // Playlist XMLTV is primary. Provider API data only fills channels
+                        // that were not supplied by the playlist guide; never overwrite it.
+                        boolean playlistHasEpg=MainActivity.epgByChannel.containsKey(key)||MainActivity.epgByChannel.containsKey(streamId);
+                        if(playlistHasEpg)return;
+                        java.util.Collections.sort(parsed,(x,y)->Long.compare(x.start,y.start));
                         MainActivity.epgByChannel.put(key,parsed);
                         MainActivity.epgByChannel.put(streamId,parsed);
                         runOnUiThread(()->{if(!isFinishing()&&screen!=0)showScreen();});
@@ -369,8 +373,8 @@ public class PlayerActivity extends AppCompatActivity {
     private ArrayList<String> readChannelHistory(){ArrayList<String> out=new ArrayList<>();String raw=prefs.getString("channel_history","");if(!raw.isEmpty())try{JSONArray a=new JSONArray(raw);for(int i=0;i<a.length();i++)out.add(a.optString(i));}catch(Exception ignored){}return out;}
     private void addChannelHistory(){if(titles==null||selectedChannel<0||selectedChannel>=titles.size())return;String name=titles.get(selectedChannel);ArrayList<String> h=readChannelHistory();h.remove(name);h.add(0,name);while(h.size()>10)h.remove(h.size()-1);JSONArray a=new JSONArray();for(String x:h)a.put(x);prefs.edit().putString("channel_history",a.toString()).apply();}
     private void playChannelAt(int index){if(urls==null||index<0||index>=urls.size())return;selectedChannel=index;persistSelectedChannel();MediaItem.Builder mb=liveMediaItem(urls.get(index));if(titles!=null&&index<titles.size())mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(titles.get(index)).build());player.setMediaItem(mb.build());player.prepare();player.play();screen=0;showScreen();}
-    private boolean isCurrentFavorite(){java.util.Set<String> f=prefs.getStringSet("favorites",new java.util.HashSet<>());return urls!=null&&selectedChannel>=0&&selectedChannel<urls.size()&&f.contains(urls.get(selectedChannel));}
-    private void toggleCurrentFavorite(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));String url=urls.get(selectedChannel);if(f.contains(url)){f.remove(url);toast("Removed from favorites");}else{f.add(url);toast("Added to favorites");}prefs.edit().putStringSet("favorites",f).apply();screen=2;showScreen();}
+    private boolean isCurrentFavorite(){java.util.Set<String> f=favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>());return urls!=null&&selectedChannel>=0&&selectedChannel<urls.size()&&f.contains(urls.get(selectedChannel));}
+    private void toggleCurrentFavorite(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;java.util.HashSet<String> f=new java.util.HashSet<>(favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>()));String url=urls.get(selectedChannel);if(f.contains(url)){f.remove(url);toast("Removed from favorites");}else{f.add(url);toast("Added to favorites");}favoritesPrefs.edit().putStringSet("favorites",f).apply();screen=2;showScreen();}
     private void openMultiView(){new android.app.AlertDialog.Builder(this).setTitle("Multi-view").setMessage("Multi-view layout is not yet wired to multiple player surfaces.").setPositiveButton("OPEN TV GUIDE",(d,w)->{screen=1;showScreen();}).setNegativeButton("CANCEL",null).show();}
     private void requestPlaylistRefresh(){new android.app.AlertDialog.Builder(this).setTitle("Update channels / playlists").setMessage("Open the playlist manager so you can reload the saved playlist from its provider?").setNegativeButton("CANCEL",null).setPositiveButton("UPDATE",(d,w)->{MainActivity.returnSection="Live TV";Intent i=new Intent(this,MainActivity.class);i.putExtra("open_playlist_manager",true);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);finish();}).show();}
     private void refreshTvGuide(){MainActivity.epgByChannel.clear();epgFallbackStarted=false;loadProviderEpgFallback();toast("Refreshing available TV guide information…");if(screen==1)showScreen();}
@@ -448,6 +452,7 @@ public class PlayerActivity extends AppCompatActivity {
         else info.append("\nPlayback information");
         liveInfoText.setText(info.toString());
         liveInfoText.setAlpha(1f);
+        if(playbackClockText!=null){updatePlaybackClock();playbackClockText.setAlpha(1f);playbackClockText.bringToFront();}
         liveInfoHandler.postDelayed(hideLiveInfo,6000);
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
@@ -520,7 +525,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private boolean isEnabled(String category){return prefs.getBoolean(category,true);}
     private boolean matchesSelectedSports(int index,String group){String name=titles!=null&&index<titles.size()?titles.get(index):"";String value=(name+" "+group).toLowerCase(Locale.ROOT);java.util.Set<String> selected=prefs.getStringSet("sports_categories",new java.util.HashSet<>());for(String s:selected){String k=s.toLowerCase(Locale.ROOT);if(value.contains(k)||("combat sports".equals(k)&&(value.contains("ufc")||value.contains("boxing")||value.contains("wrestling")))||("motorsports".equals(k)&&(value.contains("racing")||value.contains("motor"))))return true;}return false;}
-    private boolean isFavoriteChannel(int index){return urls!=null&&index>=0&&index<urls.size()&&prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(urls.get(index));}
+    private boolean isFavoriteChannel(int index){return urls!=null&&index>=0&&index<urls.size()&&favoritesPrefs.getStringSet("favorites",new java.util.HashSet<>()).contains(urls.get(index));}
     private void manageCategories(){
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
