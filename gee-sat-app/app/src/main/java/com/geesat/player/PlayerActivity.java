@@ -172,6 +172,7 @@ public class PlayerActivity extends AppCompatActivity {
             }else if(url!=null&&!url.isEmpty())player.setMediaItem(MediaItem.fromUri(url));
             player.prepare();player.play();
         }
+        if(getIntent().getBooleanExtra("open_guide",false))screen=1;
         showScreen();
         loadProviderEpgFallback();
     }
