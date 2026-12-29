@@ -685,15 +685,34 @@ public class MainActivity extends AppCompatActivity {
         sharedPlayer.setMediaItem(item);sharedPlayer.prepare();sharedPlayer.play();
         returnSection=activeBrowseSection;Intent playback=new Intent(this,PlayerActivity.class);playback.putExtra("keep_existing",true);playback.putExtra("kind",activeBrowseSection);playback.putExtra("url",url);int channelIndex=liveChannelUrls.indexOf(url);if("Live TV".equals(activeBrowseSection)&&channelIndex>=0){playback.putExtra("channel_index",channelIndex);prefs.edit().putString("last_live_channel_url",url).putString("last_live_channel_title",title).putInt("last_live_channel_index",channelIndex).apply();}startActivity(playback);
     }
+    private ArrayList<EpgProgram> findEpgById(String value){
+        if(value==null||value.trim().isEmpty())return null;
+        String wanted=value.trim();
+        ArrayList<EpgProgram> found=epgByChannel.get(wanted);
+        if(found!=null&&!found.isEmpty())return found;
+        for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:epgByChannel.entrySet())
+            if(entry.getKey()!=null&&entry.getKey().trim().equalsIgnoreCase(wanted)&&entry.getValue()!=null&&!entry.getValue().isEmpty())return entry.getValue();
+        return null;
+    }
+    private ArrayList<EpgProgram> findEpgByName(String value){
+        String wanted=normalizeEpgName(value);
+        if(wanted.isEmpty())return null;
+        ArrayList<EpgProgram> found=epgByChannel.get("name:"+wanted);
+        if(found!=null&&!found.isEmpty())return found;
+        for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:epgByChannel.entrySet()){
+            String key=entry.getKey();
+            if(key==null||!key.startsWith("name:")||entry.getValue()==null||entry.getValue().isEmpty())continue;
+            String candidate=normalizeEpgName(key.substring(5));
+            if(candidate.equals(wanted)||candidate.endsWith(" "+wanted)||wanted.endsWith(" "+candidate))return entry.getValue();
+        }
+        return null;
+    }
     private EpgProgram currentProgramForStream(Stream st){
         if(st==null)return null;
-        ArrayList<EpgProgram> programs=null;
-        if(st.epgId!=null&&!st.epgId.trim().isEmpty())programs=epgByChannel.get(st.epgId.trim());
-        if(programs==null&&st.providerStreamId!=null&&!st.providerStreamId.trim().isEmpty())programs=epgByChannel.get(st.providerStreamId.trim());
-        if(programs==null&&st.epgId!=null&&!st.epgId.trim().isEmpty()){
-            String wanted=st.epgId.trim();
-            for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:epgByChannel.entrySet())if(entry.getKey()!=null&&entry.getKey().trim().equalsIgnoreCase(wanted)){programs=entry.getValue();break;}
-        }
+        ArrayList<EpgProgram> programs=findEpgById(st.epgId);
+        if(programs==null)programs=findEpgById(st.providerStreamId);
+        if(programs==null)programs=findEpgByName(st.epgName);
+        if(programs==null)programs=findEpgByName(st.name);
         if(programs==null||programs.isEmpty())return null;
         long now=System.currentTimeMillis();EpgProgram upcoming=null;
         for(EpgProgram p:programs){if(p.start<=now&&p.end>now)return p;if(p.start>now&&(upcoming==null||p.start<upcoming.start))upcoming=p;}
