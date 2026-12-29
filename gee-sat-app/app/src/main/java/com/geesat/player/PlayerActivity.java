@@ -336,6 +336,8 @@ public class PlayerActivity extends AppCompatActivity {
         detachPlayerView();
         if(screen!=0){root.bringToFront();root.setBackgroundColor(0x55000000);}
         if(screen==0){
+            playerView.setUseController(true);
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
             android.widget.FrameLayout videoStage=new android.widget.FrameLayout(this);
             videoStage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
             castButton=null;
