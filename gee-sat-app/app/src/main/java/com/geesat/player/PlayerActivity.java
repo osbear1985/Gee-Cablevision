@@ -642,14 +642,11 @@ public class PlayerActivity extends AppCompatActivity {
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){
-        // Keep the live-TV activity alive while moving between playback, guide and phone menu.
-        // Handle the visible screen state before considering the original launch source;
-        // browse-launched live TV must not be finished when Back is pressed from playback.
+        String kind=getIntent().getStringExtra("kind");
+        if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;finish();return;}
+        if(kind!=null&&!"Live TV".equals(kind)){finish();return;}
         if(screen==0){screen=1;showScreen();return;}
         if(screen==1){screen=2;showScreen();return;}
-        if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;screen=2;showScreen();return;}
-        String kind=getIntent().getStringExtra("kind");
-        if(kind!=null&&!"Live TV".equals(kind)){finish();return;}
         if(fromBrowse){finish();return;}
         screen=1;showScreen();
     }
