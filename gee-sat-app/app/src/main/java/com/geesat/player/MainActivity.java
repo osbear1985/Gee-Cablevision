@@ -80,7 +80,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind,seriesId,server,streamBase,user,pass,artwork,epgId,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,streamBase,user,pass,artwork,epgId,epgName,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);String requested=getIntent().getStringExtra("open_playlist_name");boolean forceManager=getIntent().getBooleanExtra("open_playlist_manager",false);String last=forceManager?"":(requested==null||requested.isEmpty()?prefs.getString("last_playlist_name",""):requested);if(!last.isEmpty()){for(Playlist p:playlists)if(p.name.equals(last)){autoResumeLastChannel=requested==null||requested.isEmpty();loadPlaylist(p);break;}}}
     private void showDeviceOption(boolean firstRun){
@@ -385,14 +385,15 @@ public class MainActivity extends AppCompatActivity {
         ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=openPlaylistConnection(p.server);
         try{
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()),32768);
-            String line,title="Channel",group="Uncategorized",logo="",epgId="",xmltvUrl="";
-            final int maxPlaylistEntries=35000;
-            while(out.size()<maxPlaylistEntries&&(line=reader.readLine())!=null){
+            String line,title="Channel",group="Uncategorized",logo="",epgId="",epgName="",xmltvUrl="";
+            final int maxNonLiveEntries=35000;
+            int liveEntries=0,nonLiveEntries=0;
+            while((line=reader.readLine())!=null){
                 line=line.trim();
                 if(line.startsWith("#EXTM3U")){java.util.regex.Matcher xm=java.util.regex.Pattern.compile("(?i)(?:x-tvg-url|url-tvg)\\s*=\\s*[\\\"\\\']([^\\\"\\\']+)[\\\"\\\']").matcher(line);if(xm.find())xmltvUrl=xm.group(1).trim();}else if(line.startsWith("#EXTINF")){
                     int comma=line.lastIndexOf(',');if(comma>=0)title=line.substring(comma+1).trim();
-                    int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}
-                }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;out.add(item);title="Channel";logo="";epgId="";}
+                    int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}int ni=line.indexOf("tvg-name=\"");if(ni>=0){int ns=ni+10,ne=line.indexOf("\"",ns);if(ne>ns)epgName=line.substring(ns,ne);}
+                }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");boolean keep="Live TV".equals(kind)?liveEntries<100000:nonLiveEntries<maxNonLiveEntries;if(keep){Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;item.epgName=epgName;out.add(item);if("Live TV".equals(kind))liveEntries++;else nonLiveEntries++;}title="Channel";logo="";epgId="";epgName="";}
             }
             reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean playlistGuideLoaded=false;
             if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);playlistGuideLoaded=true;}catch(Exception ignored){}
@@ -408,10 +409,13 @@ public class MainActivity extends AppCompatActivity {
         for(Stream st:streams)if("Live TV".equals(st.kind)){
             if(st.epgId!=null&&!st.epgId.trim().isEmpty())wanted.put(st.epgId.trim(),st);
             String normalized=normalizeEpgName(st.name);if(!normalized.isEmpty())wanted.put("name:"+normalized,st);
+            String tvgName=normalizeEpgName(st.epgName);if(!tvgName.isEmpty())wanted.put("name:"+tvgName,st);
         }
         if(wanted.isEmpty())throw new Exception("No live channel identifiers found");
         HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();connection.setConnectTimeout(20000);connection.setReadTimeout(60000);connection.setRequestProperty("User-Agent","GeeSat/1.0");
         java.util.HashMap<String,String> aliasToPlaylistId=new java.util.HashMap<>();
+        java.util.HashMap<String,Stream> playlistNames=new java.util.HashMap<>();
+        for(Stream st:streams)if("Live TV".equals(st.kind)){String a=normalizeEpgName(st.name),b=normalizeEpgName(st.epgName);if(!a.isEmpty())playlistNames.putIfAbsent(a,st);if(!b.isEmpty())playlistNames.putIfAbsent(b,st);}
         java.util.HashMap<String,ArrayList<EpgProgram>> parsed=new java.util.HashMap<>();
         try{
             int code=connection.getResponseCode();if(code<200||code>=300)throw new Exception("XMLTV HTTP "+code);
@@ -429,7 +433,9 @@ public class MainActivity extends AppCompatActivity {
                     String value=parser.getText()==null?"":parser.getText().trim();
                     if("display-name".equals(field)&&channelId!=null&&!value.isEmpty()){
                         String normalized=normalizeEpgName(value);
-                        for(Stream st:streams)if("Live TV".equals(st.kind)){String playlistName=normalizeEpgName(st.name);boolean same=playlistName.equals(normalized)||(!playlistName.isEmpty()&&!normalized.isEmpty()&&(playlistName.endsWith(" "+normalized)||normalized.endsWith(" "+playlistName)));if(same){aliasToPlaylistId.put(channelId,st.epgId==null||st.epgId.trim().isEmpty()?"name:"+playlistName:st.epgId.trim());break;}}
+                        Stream match=playlistNames.get(normalized);
+                        if(match==null&&!normalized.isEmpty()){for(java.util.Map.Entry<String,Stream> candidate:playlistNames.entrySet()){String name=candidate.getKey();if(name.endsWith(" "+normalized)||normalized.endsWith(" "+name)){match=candidate.getValue();break;}}}
+                        if(match!=null){String playlistName=normalizeEpgName(match.name);aliasToPlaylistId.put(channelId,match.epgId==null||match.epgId.trim().isEmpty()?"name:"+playlistName:match.epgId.trim());}
                     }else if("title".equals(field)&&title!=null&&title.length()<1000)title+=value;
                     else if("desc".equals(field)&&desc!=null&&desc.length()<3000)desc+=value;
                 }else if(event==XmlPullParser.END_TAG){
