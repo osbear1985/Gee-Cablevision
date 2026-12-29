@@ -78,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean browsingScreen=false;
     private boolean browsingSeriesDetail=false;
     private boolean autoResumeLastChannel=false;
+    private volatile String lastM3uXmltvUrl="";
 
     static class Playlist {
         String name,type,server,user,pass;
@@ -310,15 +311,13 @@ public class MainActivity extends AppCompatActivity {
     private void loadPlaylist(Playlist p){
         prefs.edit().putString("last_playlist_name",p.name).apply();
         toast("Loading "+p.name+"…");
-        io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
+        io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));io.execute(()->loadPlaylistEpgInBackground(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
         lastXtreamLoadError="";currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);String streamBase=resolveXtreamStreamBase(base,auth);ArrayList<Stream> out=new ArrayList<>();
         loadXtreamSection(out,base,streamBase,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,streamBase,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,streamBase,auth,"get_series_categories","get_series","Series","series");
-        String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();
-        loadPlaylistEpgSources(out,java.util.Collections.singletonList(xmltv),preferred);
         return out;
     }
     private String resolveXtreamStreamBase(String base,String auth){
@@ -431,17 +430,28 @@ public class MainActivity extends AppCompatActivity {
             reader.close();
             // Try every guide supplied by the playlist first, then its provider XMLTV
             // endpoint, and use the separately saved Preferred XMLTV only as a fallback.
-            ArrayList<String> playlistSources=new ArrayList<>();
-            if(!xmltvUrl.isEmpty())for(String source:xmltvUrl.split("[,|]")){String candidate=source.trim();if(!candidate.isEmpty())playlistSources.add(candidate);}
-            String providerXmltv=deriveM3uXmltvUrl(p);
-            if(!providerXmltv.isEmpty()&&!playlistSources.contains(providerXmltv))playlistSources.add(providerXmltv);
-            String preferred=prefs.getString("preferred_xmltv_url","").trim();
-            String loadedFrom=loadPlaylistEpgSources(out,playlistSources,preferred);
-            if("playlist".equals(loadedFrom))prefs.edit().putString("last_epg_status","Loaded playlist/provider XMLTV: "+epgByChannel.size()+" channel keys").apply();
-            else if("preferred".equals(loadedFrom))prefs.edit().putString("last_epg_status","Loaded Preferred XMLTV fallback: "+epgByChannel.size()+" channel keys").apply();
-            else prefs.edit().putString("last_epg_status","No usable XMLTV guide matched this playlist; previous valid guide data was preserved").apply();
+            lastM3uXmltvUrl=xmltvUrl;
             return out;
         }finally{c.disconnect();}
+    }
+    private void loadPlaylistEpgInBackground(Playlist p,ArrayList<Stream> streams){
+        java.util.ArrayList<String> playlistSources=new java.util.ArrayList<>();
+        if(p.type.startsWith("Xtream")){
+            String base=p.server.replaceAll("/+$","");
+            try{playlistSources.add(base+"/xmltv.php?username="+enc(p.user)+"&password="+enc(p.pass));}catch(Exception ignored){}
+        }else{
+            String declared=lastM3uXmltvUrl;
+            if(declared!=null&&!declared.trim().isEmpty())for(String source:declared.split("[,|]")){String candidate=source.trim();if(!candidate.isEmpty())playlistSources.add(candidate);}
+            String provider=deriveM3uXmltvUrl(p);
+            if(!provider.isEmpty()&&!playlistSources.contains(provider))playlistSources.add(provider);
+        }
+        String preferred=prefs.getString("preferred_xmltv_url","").trim();
+        String loaded=loadPlaylistEpgSources(streams,playlistSources,preferred);
+        String status="playlist".equals(loaded)?"Loaded playlist/provider XMLTV: "+epgByChannel.size()+" channel keys":
+                ("preferred".equals(loaded)?"Loaded Preferred XMLTV fallback: "+epgByChannel.size()+" channel keys":
+                "No usable XMLTV guide matched this playlist; previous valid guide data was preserved");
+        prefs.edit().putString("last_epg_status",status).apply();
+        runOnUiThread(()->{if(currentPlaylist==p&&browseEpgSummary!=null)updateBrowseEpgSummary();});
     }
     private long xmltvTime(String value){
         try{String v=value.trim();SimpleDateFormat f;if(v.matches(".*[+-]\\d{4}$"))f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);else{f=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);f.setTimeZone(TimeZone.getTimeZone("UTC"));}return f.parse(v).getTime();}catch(Exception e){return 0;}
