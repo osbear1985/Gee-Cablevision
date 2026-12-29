@@ -535,7 +535,7 @@ public class PlayerActivity extends AppCompatActivity {
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
     private void buildTimeHeader(LinearLayout timeline){
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff263f5e);
-        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(dp(155),-1));
+        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(dp(135),-1));
         long start=guideStart();for(int j=0;j<6;j++){TextView hour=label(time(start+j*30L*60L*1000L),12,Color.WHITE);hour.setSingleLine(true);hour.setGravity(Gravity.CENTER);hour.setPadding(2,4,2,4);hour.setBackground(makeBorder(0xAA686868));header.addView(hour,new LinearLayout.LayoutParams(0,-1,1));}
         timeline.addView(header,new LinearLayout.LayoutParams(-1,48));
     }
@@ -556,7 +556,7 @@ public class PlayerActivity extends AppCompatActivity {
             if(!isEnabled(g)||prefs.getBoolean("locked_"+g,false)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&selectedCategory.equals("__SPORTS__")&&!matchesSelectedSports(i,g))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals("__SPORTS__")&&!selectedCategory.equals(g)))continue;
             final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,dp(62)));
             TextView number=label(String.valueOf(i+1),14,MINT);number.setGravity(Gravity.CENTER);row.addView(number,new LinearLayout.LayoutParams(dp(30),-1));
-            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),12,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);ch.setMarqueeRepeatLimit(-1);ch.setSelected(true);row.addView(ch,new LinearLayout.LayoutParams(dp(125),-1));
+            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),12,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);ch.setMarqueeRepeatLimit(-1);ch.setSelected(true);row.addView(ch,new LinearLayout.LayoutParams(dp(105),-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
             ArrayList<MainActivity.EpgProgram> list=findEpgForChannel(i);
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
