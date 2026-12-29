@@ -396,16 +396,20 @@ public class MainActivity extends AppCompatActivity {
                     int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}int ni=line.indexOf("tvg-name=\"");if(ni>=0){int ns=ni+10,ne=line.indexOf("\"",ns);if(ne>ns)epgName=line.substring(ns,ne);}
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");boolean keep="Live TV".equals(kind)?liveEntries<100000:nonLiveEntries<maxNonLiveEntries;if(keep){Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;item.epgName=epgName;out.add(item);if("Live TV".equals(kind))liveEntries++;else nonLiveEntries++;}title="Channel";logo="";epgId="";epgName="";}
             }
-            reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean playlistGuideLoaded=false;
-            if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out);playlistGuideLoaded=true;}catch(Exception ignored){}
-            if(!playlistGuideLoaded&&!preferred.isEmpty())try{loadXmltv(preferred,out);}catch(Exception ignored){}return out;
+            reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();
+            // Load the playlist guide first, then fill only missing channels from the preferred guide.
+            MainActivity.epgByChannel.clear();
+            if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out,false);}catch(Exception ignored){}
+            if(!preferred.isEmpty()&&!preferred.equals(xmltvUrl))try{loadXmltv(preferred,out,true);}catch(Exception ignored){}
+            return out;
         }finally{c.disconnect();}
     }
     private long xmltvTime(String value){
         try{String v=value.trim();SimpleDateFormat f;if(v.matches(".*[+-]\\d{4}$"))f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);else{f=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);f.setTimeZone(TimeZone.getTimeZone("UTC"));}return f.parse(v).getTime();}catch(Exception e){return 0;}
     }
     private String normalizeEpgName(String value){if(value==null)return "";return value.toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");}
-    private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{
+    private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{loadXmltv(address,streams,false);}
+    private void loadXmltv(String address,ArrayList<Stream> streams,boolean fallback)throws Exception{
         java.util.HashMap<String,Stream> wanted=new java.util.HashMap<>();
         for(Stream st:streams)if("Live TV".equals(st.kind)){
             if(st.epgId!=null&&!st.epgId.trim().isEmpty())wanted.put(st.epgId.trim(),st);
@@ -457,8 +461,9 @@ public class MainActivity extends AppCompatActivity {
             if(parsed.isEmpty())throw new Exception("XMLTV loaded but no channel IDs or names matched this playlist");
             for(ArrayList<EpgProgram> list:parsed.values())java.util.Collections.sort(list,(a,b)->Long.compare(a.start,b.start));
             for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:parsed.entrySet()){
-                MainActivity.epgByChannel.put(entry.getKey(),entry.getValue());
-                Stream st=wanted.get(entry.getKey());if(st!=null&&st.epgId!=null&&!st.epgId.isEmpty())MainActivity.epgByChannel.put(st.epgId,entry.getValue());
+                if(!fallback||!MainActivity.epgByChannel.containsKey(entry.getKey()))MainActivity.epgByChannel.put(entry.getKey(),entry.getValue());
+                Stream st=wanted.get(entry.getKey());
+                if(st!=null&&st.epgId!=null&&!st.epgId.isEmpty()&&(!fallback||!MainActivity.epgByChannel.containsKey(st.epgId)))MainActivity.epgByChannel.put(st.epgId,entry.getValue());
             }
         }finally{connection.disconnect();}
     }
