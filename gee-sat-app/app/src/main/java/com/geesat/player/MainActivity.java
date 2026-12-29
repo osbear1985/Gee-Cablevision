@@ -391,10 +391,14 @@ public class MainActivity extends AppCompatActivity {
             String scheme=uri.getScheme()==null?"http":uri.getScheme();
             String authority=uri.getAuthority();
             if(authority==null||authority.isEmpty())return "";
-            String path=uri.getPath()==null?"":uri.getPath();
-            if(path.toLowerCase(Locale.ROOT).endsWith("/get.php"))path=path.substring(0,path.length()-7)+"/xmltv.php";
-            else if(path.isEmpty()||path.equals("/"))path="/xmltv.php";
-            else path=path.replaceAll("/+$","")+"/xmltv.php";
+            String serverPath=uri.getPath()==null?"":uri.getPath().replaceAll("/+$","");
+            String lowerPath=serverPath.toLowerCase(Locale.ROOT);
+            String path;
+            if(lowerPath.endsWith("/get.php"))path=serverPath.substring(0,serverPath.length()-8)+"/xmltv.php";
+            else if(lowerPath.endsWith("/xmltv.php"))path=serverPath;
+            else if(serverPath.isEmpty())path="/xmltv.php";
+            else path=serverPath+"/xmltv.php";
+            if(!path.startsWith("/"))path="/"+path;
             String user=p.user==null?"":p.user,pass=p.pass==null?"":p.pass;
             if(user.isEmpty())user=uri.getQueryParameter("username");
             if(pass.isEmpty())pass=uri.getQueryParameter("password");
@@ -427,7 +431,10 @@ public class MainActivity extends AppCompatActivity {
                 }
             }else{
                 String providerXmltv=deriveM3uXmltvUrl(p);
-                if(!providerXmltv.isEmpty())try{loadXmltv(providerXmltv,out,false);}catch(Exception ignored){}
+                if(!providerXmltv.isEmpty()){
+                    try{loadXmltv(providerXmltv,out,false);prefs.edit().putString("last_epg_status","Loaded playlist provider XMLTV: "+epgByChannel.size()+" channel keys").apply();}
+                    catch(Exception failure){prefs.edit().putString("last_epg_status","Provider XMLTV failed: "+failure.getClass().getSimpleName()+": "+String.valueOf(failure.getMessage())).apply();}
+                }else prefs.edit().putString("last_epg_status","Provider XMLTV URL unavailable: playlist login/server details missing").apply();
             }
             return out;
         }finally{c.disconnect();}
