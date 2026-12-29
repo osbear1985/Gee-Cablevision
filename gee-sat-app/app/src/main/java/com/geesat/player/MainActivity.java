@@ -36,6 +36,9 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.io.StringReader;
+import java.io.InputStream;
+import java.io.BufferedInputStream;
+import java.util.zip.GZIPInputStream;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -424,7 +427,11 @@ public class MainActivity extends AppCompatActivity {
         java.util.HashMap<String,ArrayList<EpgProgram>> parsed=new java.util.HashMap<>();
         try{
             int code=connection.getResponseCode();if(code<200||code>=300)throw new Exception("XMLTV HTTP "+code);
-            XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(connection.getInputStream(),null);
+            InputStream raw=new BufferedInputStream(connection.getInputStream());
+            raw.mark(4);int first=raw.read(),second=raw.read();raw.reset();
+            boolean gzip="gzip".equalsIgnoreCase(connection.getContentEncoding())||(first==0x1f&&second==0x8b);
+            InputStream xmlInput=gzip?new GZIPInputStream(raw):raw;
+            XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(xmlInput,null);
             long now=System.currentTimeMillis(),minTime=now-12L*60*60*1000,maxTime=now+14L*24*60*60*1000;
             int event=parser.getEventType(),total=0;String channelId=null,programmeId=null,startTime=null,stopTime=null,title=null,desc=null,field=null;boolean inChannel=false;
             while(event!=XmlPullParser.END_DOCUMENT&&total<30000){
