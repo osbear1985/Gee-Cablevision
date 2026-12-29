@@ -493,7 +493,7 @@ public class MainActivity extends AppCompatActivity {
             XmlPullParser parser=XmlPullParserFactory.newInstance().newPullParser();parser.setInput(xmlInput,null);
             long now=System.currentTimeMillis(),minTime=now-12L*60*60*1000,maxTime=now+14L*24*60*60*1000;
             int event=parser.getEventType(),total=0;String channelId=null,programmeId=null,startTime=null,stopTime=null,title=null,desc=null,field=null;boolean inChannel=false;
-            while(event!=XmlPullParser.END_DOCUMENT&&total<30000){
+            while(event!=XmlPullParser.END_DOCUMENT){
                 if(event==XmlPullParser.START_TAG){
                     String tag=parser.getName();
                     if("channel".equals(tag)){channelId=parser.getAttributeValue(null,"id");inChannel=true;}
@@ -520,10 +520,11 @@ public class MainActivity extends AppCompatActivity {
                     else if("channel".equals(tag)){channelId=null;inChannel=false;}
                     else if("programme".equals(tag)){
                         long st=xmltvTime(startTime),en=xmltvTime(stopTime);
-                        if(programmeId!=null&&!programmeId.trim().isEmpty()&&st>0&&en>st&&en>=minTime&&st<=maxTime){
+                        if(programmeId!=null&&!programmeId.trim().isEmpty()&&st>0&&en>st&&en>=minTime&&st<=maxTime
+                                &&(wanted.containsKey(programmeId)||aliasToPlaylistId.containsKey(programmeId))){
                             EpgProgram program=new EpgProgram(st,en,title==null?"":title,desc==null?"":desc);
-                            // Preserve the original importer behavior: retain provider channel IDs
-                            // even when the playlist's identifiers do not match XMLTV display names.
+                            // Keep every programme for a channel used by this playlist. Do not
+                            // impose a global XMLTV record cap: providers may list unrelated regions first.
                             ArrayList<EpgProgram> direct=parsed.get(programmeId);
                             if(direct==null){direct=new ArrayList<>();parsed.put(programmeId,direct);}
                             direct.add(program);
