@@ -399,13 +399,16 @@ public class MainActivity extends AppCompatActivity {
                     int gi=line.indexOf("group-title=\"");if(gi>=0){int gs=gi+13,ge=line.indexOf("\"",gs);if(ge>gs)group=line.substring(gs,ge);}int li=line.indexOf("tvg-logo=\"");if(li>=0){int ls=li+10,le=line.indexOf("\"",ls);if(le>ls)logo=line.substring(ls,le);}int ei=line.indexOf("tvg-id=\"");if(ei>=0){int es=ei+8,ee=line.indexOf("\"",es);if(ee>es)epgId=line.substring(es,ee);}int ni=line.indexOf("tvg-name=\"");if(ni>=0){int ns=ni+10,ne=line.indexOf("\"",ns);if(ne>ns)epgName=line.substring(ns,ne);}
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");boolean keep="Live TV".equals(kind)?liveEntries<100000:nonLiveEntries<maxNonLiveEntries;if(keep){Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;item.epgName=epgName;out.add(item);if("Live TV".equals(kind))liveEntries++;else nonLiveEntries++;}title="Channel";logo="";epgId="";epgName="";}
             }
-            reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();
-            // Load the playlist guide first, then fill only missing channels from the preferred guide.
+            reader.close();
+            // Use only the XMLTV source advertised by this M3U playlist/server.
+            // The separately configured preferred XMLTV source is intentionally disabled.
             MainActivity.epgByChannel.clear();
             if(!xmltvUrl.isEmpty()){
-                for(String source:xmltvUrl.split("[,|]")){String candidate=source.trim();if(!candidate.isEmpty())try{loadXmltv(candidate,out,false);}catch(Exception ignored){}}
+                for(String source:xmltvUrl.split("[,|]")){
+                    String candidate=source.trim();
+                    if(!candidate.isEmpty())try{loadXmltv(candidate,out,false);}catch(Exception ignored){}
+                }
             }
-            if(!preferred.isEmpty()&&!preferred.equals(xmltvUrl))try{loadXmltv(preferred,out,true);}catch(Exception ignored){}
             return out;
         }finally{c.disconnect();}
     }
