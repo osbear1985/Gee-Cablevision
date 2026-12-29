@@ -177,7 +177,7 @@ public class MainActivity extends AppCompatActivity {
         preferredXmltvUser=field("XMLTV username",false);addField(preferredXmltvUser);
         preferredXmltvPass=field("XMLTV password",true);addField(preferredXmltvPass);
         TextView xmltvFormat=text("Gee Sat will build /xmltv.php?username=...&password=... automatically. You can also paste a complete XMLTV URL below.",11,0xff9ba9ba);root.addView(xmltvFormat);
-        preferredGuideStatus=text(prefs.getString("preferred_xmltv_url","").isEmpty()?"":"Guide Saved",14,MINT);preferredGuideStatus.setTypeface(null,1);preferredGuideStatus.setPadding(4,8,4,8);root.addView(preferredGuideStatus);
+        preferredGuideStatus=text(prefs.getString("last_epg_status",prefs.getString("preferred_xmltv_url","").isEmpty()?"":"Guide Saved — waiting for playlist test"),13,MINT);preferredGuideStatus.setTypeface(null,1);preferredGuideStatus.setPadding(4,8,4,8);preferredGuideStatus.setMaxLines(6);root.addView(preferredGuideStatus);
         preferredXmltv=field("Or paste complete XMLTV URL",false);addField(preferredXmltv);
         saveGuideButton=button("SAVE PREFERRED GUIDE");saveGuideButton.setOnClickListener(v->savePreferredXmltv());root.addView(saveGuideButton,match(48));
         space(18);TextView h=text("Add Playlist",22,Color.WHITE);h.setTypeface(null,1);root.addView(h);
@@ -231,7 +231,9 @@ public class MainActivity extends AppCompatActivity {
         if(!address.isEmpty())address=withHttpScheme(address);
         prefs.edit().putString("preferred_xmltv_url",address).apply();
         preferredXmltvServer.setText("");preferredXmltvUser.setText("");preferredXmltvPass.setText("");preferredXmltv.setText("");
-        preferredGuideStatus.setText(address.isEmpty()?"":"Guide Saved");
+        String savedStatus=address.isEmpty()?"Preferred XMLTV guide cleared. Save a guide or load a playlist to test EPG.":"Preferred XMLTV guide saved. Load a playlist to test it; result will appear here.";
+        prefs.edit().putString("last_epg_status",savedStatus).apply();
+        preferredGuideStatus.setText(savedStatus);
         toast(address.isEmpty()?"Preferred XMLTV guide cleared.":"Guide Saved");
     }
     private void savePlaylist(){
@@ -450,6 +452,7 @@ public class MainActivity extends AppCompatActivity {
         String status=lastEpgLoadDiagnostic;
         prefs.edit().putString("last_epg_status",status).apply();
         runOnUiThread(()->{
+            if(preferredGuideStatus!=null)preferredGuideStatus.setText(status);
             if(currentPlaylist==p&&browseEpgSummary!=null)updateBrowseEpgSummary();
             if(currentPlaylist==p&&!status.startsWith("Playlist/provider XMLTV loaded")&&!status.startsWith("Preferred XMLTV loaded"))toast(status.length()>180?status.substring(0,180):status);
         });
