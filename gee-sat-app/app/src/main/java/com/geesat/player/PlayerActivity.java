@@ -370,13 +370,19 @@ public class PlayerActivity extends AppCompatActivity {
         if(screen==2&&phoneMode){
             categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);
             ScrollView categoryOnlyScroll=new ScrollView(this);categoryOnlyScroll.addView(categoryRail);
-            root.addView(categoryOnlyScroll,new LinearLayout.LayoutParams(dp(270),-1));
+            root.addView(categoryOnlyScroll,new LinearLayout.LayoutParams(-1,0,1));
             buildCategories();
+            LinearLayout phoneMenu=new LinearLayout(this);phoneMenu.setOrientation(LinearLayout.HORIZONTAL);phoneMenu.setGravity(Gravity.CENTER_VERTICAL);phoneMenu.setPadding(dp(6),dp(5),dp(6),dp(5));phoneMenu.setBackgroundColor(0xDD102036);
+            root.addView(phoneMenu,new LinearLayout.LayoutParams(-1,dp(58)));
+            Button guide=quickButton("TV GUIDE");phoneMenu.addView(guide,new LinearLayout.LayoutParams(0,-1,1));guide.setOnClickListener(v->{screen=1;showScreen();});
+            Button search=quickButton("SEARCH");phoneMenu.addView(search,new LinearLayout.LayoutParams(0,-1,1));search.setOnClickListener(v->{MainActivity.returnSection="Live TV";finish();});
+            Button update=quickButton("UPDATE");phoneMenu.addView(update,new LinearLayout.LayoutParams(0,-1,1));update.setOnClickListener(v->requestPlaylistRefresh());
+            Button settings=quickButton("SETTINGS");phoneMenu.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
             return;
         }
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99507090);root.addView(top,new LinearLayout.LayoutParams(-1,dp(240)));
         android.widget.FrameLayout preview=new android.widget.FrameLayout(this);preview.setBackgroundColor(Color.BLACK);top.addView(preview,new LinearLayout.LayoutParams(0,-1,0.34f));
-        playerView.setUseController(false);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);preview.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        playerView.setUseController(false);playerView.setUseTextureView(true);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);playerView.setBackgroundColor(Color.BLACK);android.widget.FrameLayout.LayoutParams previewVideoParams=new android.widget.FrameLayout.LayoutParams(-1,-1);preview.addView(playerView,previewVideoParams);playerView.post(()->{playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);playerView.requestLayout();});
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setPadding(dp(12),dp(8),dp(12),dp(8));top.addView(info,new LinearLayout.LayoutParams(0,-1,0.66f));
         String name=currentTitle();TextView selectedTitle=label(name,20,Color.WHITE);selectedTitle.setSingleLine(true);selectedTitle.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);selectedTitle.setMarqueeRepeatLimit(-1);selectedTitle.setSelected(true);info.addView(selectedTitle);MainActivity.EpgProgram program=currentProgram();
         if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);String description=program.description==null||program.description.trim().isEmpty()?"No program description provided by the TV provider.":program.description;TextView desc=label(description,14,0xffd4e2f2);desc.setMaxLines(8);desc.setEllipsize(null);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
