@@ -342,7 +342,7 @@ public class PlayerActivity extends AppCompatActivity {
             playerView.setUseController(false);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);tvVideoLayer.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
             stage.addView(tvVideoLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
         }
-        if(screen!=0){root.bringToFront();root.setBackgroundColor(0x55000000);}
+        if(screen!=0){root.bringToFront();root.setBackgroundColor(screen==2&&getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0?Color.TRANSPARENT:0x55000000);}
         if(screen==0){
             playerView.setUseController(true);
             playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
