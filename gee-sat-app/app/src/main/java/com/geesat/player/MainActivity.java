@@ -317,9 +317,8 @@ public class MainActivity extends AppCompatActivity {
         loadXtreamSection(out,base,streamBase,auth,"get_live_categories","get_live_streams","Live TV","live");
         loadXtreamSection(out,base,streamBase,auth,"get_vod_categories","get_vod_streams","Movies","movie");
         loadXtreamSection(out,base,streamBase,auth,"get_series_categories","get_series","Series","series");
-        String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();boolean playlistGuideLoaded=false;
-        try{loadXmltv(xmltv,out);playlistGuideLoaded=true;}catch(Exception ignored){}
-        if(!playlistGuideLoaded&&!preferred.isEmpty())try{loadXmltv(preferred,out);}catch(Exception ignored){}
+        String xmltv=base+"/xmltv.php?"+auth;String preferred=prefs.getString("preferred_xmltv_url","").trim();
+        loadPlaylistEpgSources(out,java.util.Collections.singletonList(xmltv),preferred);
         return out;
     }
     private String resolveXtreamStreamBase(String base,String auth){
@@ -421,21 +420,17 @@ public class MainActivity extends AppCompatActivity {
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");boolean keep="Live TV".equals(kind)?liveEntries<100000:nonLiveEntries<maxNonLiveEntries;if(keep){Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;item.epgName=epgName;out.add(item);if("Live TV".equals(kind))liveEntries++;else nonLiveEntries++;}title="Channel";logo="";epgId="";epgName="";}
             }
             reader.close();
-            // Use the M3U's own guide URL when present; otherwise request xmltv.php
-            // from the same provider/server using the playlist's saved login.
-            MainActivity.epgByChannel.clear();
-            if(!xmltvUrl.isEmpty()){
-                for(String source:xmltvUrl.split("[,|]")){
-                    String candidate=source.trim();
-                    if(!candidate.isEmpty())try{loadXmltv(candidate,out,false);}catch(Exception ignored){}
-                }
-            }else{
-                String providerXmltv=deriveM3uXmltvUrl(p);
-                if(!providerXmltv.isEmpty()){
-                    try{loadXmltv(providerXmltv,out,false);prefs.edit().putString("last_epg_status","Loaded playlist provider XMLTV: "+epgByChannel.size()+" channel keys").apply();}
-                    catch(Exception failure){prefs.edit().putString("last_epg_status","Provider XMLTV failed: "+failure.getClass().getSimpleName()+": "+String.valueOf(failure.getMessage())).apply();}
-                }else prefs.edit().putString("last_epg_status","Provider XMLTV URL unavailable: playlist login/server details missing").apply();
-            }
+            // Try every guide supplied by the playlist first, then its provider XMLTV
+            // endpoint, and use the separately saved Preferred XMLTV only as a fallback.
+            ArrayList<String> playlistSources=new ArrayList<>();
+            if(!xmltvUrl.isEmpty())for(String source:xmltvUrl.split("[,|]")){String candidate=source.trim();if(!candidate.isEmpty())playlistSources.add(candidate);}
+            String providerXmltv=deriveM3uXmltvUrl(p);
+            if(!providerXmltv.isEmpty()&&!playlistSources.contains(providerXmltv))playlistSources.add(providerXmltv);
+            String preferred=prefs.getString("preferred_xmltv_url","").trim();
+            String loadedFrom=loadPlaylistEpgSources(out,playlistSources,preferred);
+            if("playlist".equals(loadedFrom))prefs.edit().putString("last_epg_status","Loaded playlist/provider XMLTV: "+epgByChannel.size()+" channel keys").apply();
+            else if("preferred".equals(loadedFrom))prefs.edit().putString("last_epg_status","Loaded Preferred XMLTV fallback: "+epgByChannel.size()+" channel keys").apply();
+            else prefs.edit().putString("last_epg_status","No usable XMLTV guide matched this playlist; previous valid guide data was preserved").apply();
             return out;
         }finally{c.disconnect();}
     }
@@ -443,6 +438,38 @@ public class MainActivity extends AppCompatActivity {
         try{String v=value.trim();SimpleDateFormat f;if(v.matches(".*[+-]\\d{4}$"))f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);else{f=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);f.setTimeZone(TimeZone.getTimeZone("UTC"));}return f.parse(v).getTime();}catch(Exception e){return 0;}
     }
     private String normalizeEpgName(String value){if(value==null)return "";return value.toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");}
+    private String loadPlaylistEpgSources(ArrayList<Stream> streams,java.util.List<String> playlistSources,String preferred){
+        java.util.HashMap<String,ArrayList<EpgProgram>> previous=new java.util.HashMap<>(epgByChannel);
+        epgByChannel.clear();
+        boolean playlistLoaded=false;
+        for(String source:playlistSources){
+            if(source==null||source.trim().isEmpty())continue;
+            try{
+                loadXmltv(source.trim(),streams,playlistLoaded);
+                if(hasEpgForStreams(streams))playlistLoaded=true;
+            }catch(Exception ignored){}
+        }
+        if(playlistLoaded)return "playlist";
+        if(preferred!=null&&!preferred.trim().isEmpty()){
+            try{
+                loadXmltv(preferred.trim(),streams,false);
+                if(hasEpgForStreams(streams))return "preferred";
+            }catch(Exception ignored){}
+        }
+        epgByChannel.clear();
+        epgByChannel.putAll(previous);
+        return "";
+    }
+    private boolean hasEpgForStreams(ArrayList<Stream> streams){
+        for(Stream st:streams)if("Live TV".equals(st.kind)){
+            String[] keys={st.epgId,st.providerStreamId,"name:"+normalizeEpgName(st.name),"name:"+normalizeEpgName(st.epgName)};
+            for(String key:keys)if(key!=null&&!key.trim().isEmpty()){
+                ArrayList<EpgProgram> programs=epgByChannel.get(key.trim());
+                if(programs!=null&&!programs.isEmpty())return true;
+            }
+        }
+        return false;
+    }
     private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{loadXmltv(address,streams,false);}
     private void loadXmltv(String address,ArrayList<Stream> streams,boolean fallback)throws Exception{
         java.util.HashMap<String,Stream> wanted=new java.util.HashMap<>();
@@ -492,11 +519,21 @@ public class MainActivity extends AppCompatActivity {
                     String tag=parser.getName();if("display-name".equals(tag)||"title".equals(tag)||"desc".equals(tag))field=null;
                     else if("channel".equals(tag)){channelId=null;inChannel=false;}
                     else if("programme".equals(tag)){
-                        String target=programmeId;
-                        if(!wanted.containsKey(target)&&aliasToPlaylistId.containsKey(programmeId))target=aliasToPlaylistId.get(programmeId);
-                        if(target!=null&&wanted.containsKey(target)){
-                            long st=xmltvTime(startTime),en=xmltvTime(stopTime);
-                            if(st>0&&en>st&&en>=minTime&&st<=maxTime){ArrayList<EpgProgram> list=parsed.get(target);if(list==null){list=new ArrayList<>();parsed.put(target,list);}list.add(new EpgProgram(st,en,title==null?"":title,desc==null?"":desc));total++;}
+                        long st=xmltvTime(startTime),en=xmltvTime(stopTime);
+                        if(programmeId!=null&&!programmeId.trim().isEmpty()&&st>0&&en>st&&en>=minTime&&st<=maxTime){
+                            EpgProgram program=new EpgProgram(st,en,title==null?"":title,desc==null?"":desc);
+                            // Preserve the original importer behavior: retain provider channel IDs
+                            // even when the playlist's identifiers do not match XMLTV display names.
+                            ArrayList<EpgProgram> direct=parsed.get(programmeId);
+                            if(direct==null){direct=new ArrayList<>();parsed.put(programmeId,direct);}
+                            direct.add(program);
+                            String alias=aliasToPlaylistId.get(programmeId);
+                            if(alias!=null&&!alias.equals(programmeId)&&wanted.containsKey(alias)){
+                                ArrayList<EpgProgram> mapped=parsed.get(alias);
+                                if(mapped==null){mapped=new ArrayList<>();parsed.put(alias,mapped);}
+                                mapped.add(program);
+                            }
+                            total++;
                         }
                         programmeId=null;startTime=null;stopTime=null;title=null;desc=null;field=null;
                     }
@@ -508,7 +545,10 @@ public class MainActivity extends AppCompatActivity {
             for(java.util.Map.Entry<String,ArrayList<EpgProgram>> entry:parsed.entrySet()){
                 if(!fallback||!MainActivity.epgByChannel.containsKey(entry.getKey()))MainActivity.epgByChannel.put(entry.getKey(),entry.getValue());
                 Stream st=wanted.get(entry.getKey());
-                if(st!=null&&st.epgId!=null&&!st.epgId.isEmpty()&&(!fallback||!MainActivity.epgByChannel.containsKey(st.epgId)))MainActivity.epgByChannel.put(st.epgId,entry.getValue());
+                if(st!=null){
+                    if(st.epgId!=null&&!st.epgId.isEmpty()&&(!fallback||!MainActivity.epgByChannel.containsKey(st.epgId)))MainActivity.epgByChannel.put(st.epgId,entry.getValue());
+                    if(st.providerStreamId!=null&&!st.providerStreamId.isEmpty()&&(!fallback||!MainActivity.epgByChannel.containsKey(st.providerStreamId)))MainActivity.epgByChannel.put(st.providerStreamId,entry.getValue());
+                }
             }
         }finally{connection.disconnect();}
     }
