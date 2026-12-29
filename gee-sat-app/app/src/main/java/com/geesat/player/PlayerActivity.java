@@ -332,6 +332,8 @@ public class PlayerActivity extends AppCompatActivity {
     private void showScreen(){
         android.widget.FrameLayout stage=new android.widget.FrameLayout(this);
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0x44000000);stage.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(stage);
+        detachPlayerView();
         if(screen==2&&getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0){
             android.widget.FrameLayout tvVideoLayer=new android.widget.FrameLayout(this){
                 @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);if(w>0&&h>0){android.widget.FrameLayout.LayoutParams lp=(android.widget.FrameLayout.LayoutParams)playerView.getLayoutParams();if(lp==null)lp=new android.widget.FrameLayout.LayoutParams((int)(w*.42f),(int)(h*.46f));lp.width=(int)(w*.42f);lp.height=(int)(h*.46f);lp.leftMargin=(int)(w*.295f);lp.topMargin=(int)(h*.145f);playerView.setLayoutParams(lp);}}
@@ -340,8 +342,6 @@ public class PlayerActivity extends AppCompatActivity {
             playerView.setUseController(false);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);tvVideoLayer.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
             stage.addView(tvVideoLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
         }
-        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0x44000000);stage.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(stage);
-        detachPlayerView();
         if(screen!=0){root.bringToFront();root.setBackgroundColor(0x55000000);}
         if(screen==0){
             playerView.setUseController(true);
