@@ -50,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout browsePanel;
     private int browsePreviewHeight=280;
     private TextView browseEpgSummary;
+    private Runnable browseRefresh;
     static class EpgProgram { long start,end; String title,description; EpgProgram(long s,long e,String t,String d){start=s;end=e;title=t;description=d;} }
     public static java.util.HashMap<String,ArrayList<EpgProgram>> epgByChannel=new java.util.HashMap<>();
     public static ArrayList<String> liveChannelUrls=new ArrayList<>();
@@ -453,6 +454,7 @@ public class MainActivity extends AppCompatActivity {
         prefs.edit().putString("last_epg_status",status).apply();
         runOnUiThread(()->{
             if(preferredGuideStatus!=null)preferredGuideStatus.setText(status);
+            if(currentPlaylist==p&&browseRefresh!=null)browseRefresh.run();
             if(currentPlaylist==p&&browseEpgSummary!=null)updateBrowseEpgSummary();
             if(currentPlaylist==p&&!status.startsWith("Playlist/provider XMLTV loaded")&&!status.startsWith("Preferred XMLTV loaded"))toast(status.length()>180?status.substring(0,180):status);
         });
@@ -675,6 +677,7 @@ public class MainActivity extends AppCompatActivity {
             count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");
             sc.setOnScrollChangeListener((View v,int sx,int sy,int ox,int oy)->{if(sy+sc.getHeight()>=list.getHeight()-120&&shown[0]<filtered.size()){int old=shown[0];shown[0]=Math.min(old+100,filtered.size());for(int j=old;j<shown[0];j++)addStreamRow(list,filtered.get(j));count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");}});
         };
+        browseRefresh=render;
         section.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){ready[0]=false;render.run();}});
         category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){if(ready[0])render.run();}});
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
