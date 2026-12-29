@@ -385,6 +385,23 @@ public class MainActivity extends AppCompatActivity {
         }
         throw new Exception("Playlist URL redirected too many times.");
     }
+    private String deriveM3uXmltvUrl(Playlist p){
+        try{
+            android.net.Uri uri=android.net.Uri.parse(p.server);
+            String scheme=uri.getScheme()==null?"http":uri.getScheme();
+            String authority=uri.getAuthority();
+            if(authority==null||authority.isEmpty())return "";
+            String path=uri.getPath()==null?"":uri.getPath();
+            if(path.toLowerCase(Locale.ROOT).endsWith("/get.php"))path=path.substring(0,path.length()-7)+"/xmltv.php";
+            else if(path.isEmpty()||path.equals("/"))path="/xmltv.php";
+            else path=path.replaceAll("/+$","")+"/xmltv.php";
+            String user=p.user==null?"":p.user,pass=p.pass==null?"":p.pass;
+            if(user.isEmpty())user=uri.getQueryParameter("username");
+            if(pass.isEmpty())pass=uri.getQueryParameter("password");
+            if(user==null||user.isEmpty()||pass==null||pass.isEmpty())return "";
+            return scheme+"://"+authority+path+"?username="+enc(user)+"&password="+enc(pass);
+        }catch(Exception e){return "";}
+    }
     private ArrayList<Stream> loadM3u(Playlist p)throws Exception{
         ArrayList<Stream> out=new ArrayList<>();HttpURLConnection c=openPlaylistConnection(p.server);
         try{
@@ -400,14 +417,17 @@ public class MainActivity extends AppCompatActivity {
                 }else if(!line.isEmpty()&&!line.startsWith("#")){String lower=(group+" "+title+" "+line).toLowerCase(java.util.Locale.ROOT);String kind=(lower.contains("series")||lower.contains("/series/")||lower.contains("tv show"))?"Series":((lower.contains("movie")||lower.contains("vod")||lower.contains("/movie/")||lower.contains("film"))?"Movies":"Live TV");boolean keep="Live TV".equals(kind)?liveEntries<100000:nonLiveEntries<maxNonLiveEntries;if(keep){Stream item=new Stream(title,line,group,kind);item.artwork=logo;item.epgId=epgId;item.epgName=epgName;out.add(item);if("Live TV".equals(kind))liveEntries++;else nonLiveEntries++;}title="Channel";logo="";epgId="";epgName="";}
             }
             reader.close();
-            // Use only the XMLTV source advertised by this M3U playlist/server.
-            // The separately configured preferred XMLTV source is intentionally disabled.
+            // Use the M3U's own guide URL when present; otherwise request xmltv.php
+            // from the same provider/server using the playlist's saved login.
             MainActivity.epgByChannel.clear();
             if(!xmltvUrl.isEmpty()){
                 for(String source:xmltvUrl.split("[,|]")){
                     String candidate=source.trim();
                     if(!candidate.isEmpty())try{loadXmltv(candidate,out,false);}catch(Exception ignored){}
                 }
+            }else{
+                String providerXmltv=deriveM3uXmltvUrl(p);
+                if(!providerXmltv.isEmpty())try{loadXmltv(providerXmltv,out,false);}catch(Exception ignored){}
             }
             return out;
         }finally{c.disconnect();}
