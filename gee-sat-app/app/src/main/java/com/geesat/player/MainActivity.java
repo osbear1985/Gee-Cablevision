@@ -53,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
     public static ArrayList<String> liveChannelTitles=new ArrayList<>();
     public static ArrayList<String> liveChannelGroups=new ArrayList<>();
     public static ArrayList<String> liveChannelEpgIds=new ArrayList<>();
+    public static ArrayList<String> liveChannelEpgNames=new ArrayList<>();
     public static ArrayList<String> liveProviderStreamIds=new ArrayList<>();
     public static String returnSection="Live TV";
     public static String activeBrowseSection="Live TV";
@@ -582,9 +583,9 @@ public class MainActivity extends AppCompatActivity {
     private void playStream(Stream st){
         if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();
         if("Live TV".equals(st.kind)){
-            liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();liveProviderStreamIds.clear();
-            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);liveChannelGroups.add(channel.group);liveChannelEpgIds.add(channel.epgId==null?"":channel.epgId);liveProviderStreamIds.add(channel.providerStreamId==null?"":channel.providerStreamId);}}
-            liveChannelUrls.trimToSize();liveChannelTitles.trimToSize();liveChannelGroups.trimToSize();liveChannelEpgIds.trimToSize();liveProviderStreamIds.trimToSize();
+            liveChannelUrls.clear();liveChannelTitles.clear();liveChannelGroups.clear();liveChannelEpgIds.clear();liveChannelEpgNames.clear();liveProviderStreamIds.clear();
+            for(Stream channel:currentStreams){if("Live TV".equals(channel.kind)){liveChannelUrls.add(channel.url);liveChannelTitles.add(channel.name);liveChannelGroups.add(channel.group);liveChannelEpgIds.add(channel.epgId==null?"":channel.epgId);liveChannelEpgNames.add(channel.epgName==null?"":channel.epgName);liveProviderStreamIds.add(channel.providerStreamId==null?"":channel.providerStreamId);}}
+            liveChannelUrls.trimToSize();liveChannelTitles.trimToSize();liveChannelGroups.trimToSize();liveChannelEpgIds.trimToSize();liveChannelEpgNames.trimToSize();liveProviderStreamIds.trimToSize();
         }
         playUrl(st.url,st.name);
     }
