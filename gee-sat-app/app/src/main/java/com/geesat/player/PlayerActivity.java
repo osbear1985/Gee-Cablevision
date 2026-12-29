@@ -339,7 +339,6 @@ public class PlayerActivity extends AppCompatActivity {
             tvVideoLayer.setClipChildren(true);tvVideoLayer.setClipToPadding(true);
             playerView.setUseController(false);
             playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-            playerView.setVideoTextureView(new android.view.TextureView(this));
             android.widget.FrameLayout.LayoutParams tvParams=new android.widget.FrameLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.39f),(int)(getResources().getDisplayMetrics().heightPixels*.45f),Gravity.TOP|Gravity.LEFT);
             tvParams.leftMargin=(int)(getResources().getDisplayMetrics().widthPixels*.305f);
             tvParams.topMargin=(int)(getResources().getDisplayMetrics().heightPixels*.105f);
