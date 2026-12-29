@@ -447,36 +447,45 @@ public class MainActivity extends AppCompatActivity {
         }
         String preferred=prefs.getString("preferred_xmltv_url","").trim();
         String loaded=loadPlaylistEpgSources(streams,playlistSources,preferred);
-        String status="playlist".equals(loaded)?"Loaded playlist/provider XMLTV: "+epgByChannel.size()+" channel keys":
-                ("preferred".equals(loaded)?"Loaded Preferred XMLTV fallback: "+epgByChannel.size()+" channel keys":
-                "No usable XMLTV guide matched this playlist; previous valid guide data was preserved");
+        String status=lastEpgLoadDiagnostic;
         prefs.edit().putString("last_epg_status",status).apply();
-        runOnUiThread(()->{if(currentPlaylist==p&&browseEpgSummary!=null)updateBrowseEpgSummary();});
+        runOnUiThread(()->{
+            if(currentPlaylist==p&&browseEpgSummary!=null)updateBrowseEpgSummary();
+            if(currentPlaylist==p&&!status.startsWith("Playlist/provider XMLTV loaded")&&!status.startsWith("Preferred XMLTV loaded"))toast(status.length()>180?status.substring(0,180):status);
+        });
     }
     private long xmltvTime(String value){
         try{String v=value.trim();SimpleDateFormat f;if(v.matches(".*[+-]\\d{4}$"))f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US);else{f=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);f.setTimeZone(TimeZone.getTimeZone("UTC"));}return f.parse(v).getTime();}catch(Exception e){return 0;}
     }
     private String normalizeEpgName(String value){if(value==null)return "";return value.toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");}
+    private volatile String lastEpgLoadDiagnostic="";
+    private String safeXmltvSource(String address){
+        try{android.net.Uri u=android.net.Uri.parse(address);return u.getScheme()+"://"+u.getHost()+(u.getPort()<0?"":":"+u.getPort())+(u.getPath()==null?"":u.getPath());}
+        catch(Exception e){return "XMLTV source";}
+    }
     private String loadPlaylistEpgSources(ArrayList<Stream> streams,java.util.List<String> playlistSources,String preferred){
         java.util.HashMap<String,ArrayList<EpgProgram>> previous=new java.util.HashMap<>(epgByChannel);
         epgByChannel.clear();
-        boolean playlistLoaded=false;
+        boolean playlistLoaded=false;StringBuilder errors=new StringBuilder();int attempted=0;
         for(String source:playlistSources){
             if(source==null||source.trim().isEmpty())continue;
+            attempted++;
             try{
                 loadXmltv(source.trim(),streams,playlistLoaded);
                 if(hasEpgForStreams(streams))playlistLoaded=true;
-            }catch(Exception ignored){}
+                else if(errors.length()<900)errors.append(safeXmltvSource(source)).append(": no matching programme records; ");
+            }catch(Exception e){if(errors.length()<900)errors.append(safeXmltvSource(source)).append(": ").append(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()).append("; ");}
         }
-        if(playlistLoaded)return "playlist";
+        if(playlistLoaded){lastEpgLoadDiagnostic="Playlist/provider XMLTV loaded ("+epgByChannel.size()+" guide keys).";return "playlist";}
         if(preferred!=null&&!preferred.trim().isEmpty()){
             try{
                 loadXmltv(preferred.trim(),streams,false);
-                if(hasEpgForStreams(streams))return "preferred";
-            }catch(Exception ignored){}
-        }
-        epgByChannel.clear();
-        epgByChannel.putAll(previous);
+                if(hasEpgForStreams(streams)){lastEpgLoadDiagnostic="Preferred XMLTV loaded ("+epgByChannel.size()+" guide keys).";return "preferred";}
+                if(errors.length()<900)errors.append("Preferred XMLTV: no matching programme records; ");
+            }catch(Exception e){if(errors.length()<900)errors.append("Preferred XMLTV ").append(safeXmltvSource(preferred)).append(": ").append(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()).append("; ");}
+        }else if(attempted==0){errors.append("No playlist XMLTV URL was found and no Preferred XMLTV URL is saved.");}
+        epgByChannel.clear();epgByChannel.putAll(previous);
+        lastEpgLoadDiagnostic="EPG failed: "+errors.toString();
         return "";
     }
     private boolean hasEpgForStreams(ArrayList<Stream> streams){
