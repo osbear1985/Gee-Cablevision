@@ -535,7 +535,7 @@ public class PlayerActivity extends AppCompatActivity {
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
     private void buildTimeHeader(LinearLayout timeline){
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff263f5e);
-        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(dp(130),-1));
+        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(dp(155),-1));
         long start=guideStart();for(int j=0;j<6;j++){TextView hour=label(time(start+j*30L*60L*1000L),12,Color.WHITE);hour.setSingleLine(true);hour.setGravity(Gravity.CENTER);hour.setPadding(2,4,2,4);hour.setBackground(makeBorder(0xAA686868));header.addView(hour,new LinearLayout.LayoutParams(0,-1,1));}
         timeline.addView(header,new LinearLayout.LayoutParams(-1,48));
     }
