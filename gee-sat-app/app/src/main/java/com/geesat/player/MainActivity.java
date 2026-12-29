@@ -402,7 +402,9 @@ public class MainActivity extends AppCompatActivity {
             reader.close();String preferred=prefs.getString("preferred_xmltv_url","").trim();
             // Load the playlist guide first, then fill only missing channels from the preferred guide.
             MainActivity.epgByChannel.clear();
-            if(!xmltvUrl.isEmpty())try{loadXmltv(xmltvUrl,out,false);}catch(Exception ignored){}
+            if(!xmltvUrl.isEmpty()){
+                for(String source:xmltvUrl.split("[,|]")){String candidate=source.trim();if(!candidate.isEmpty())try{loadXmltv(candidate,out,false);}catch(Exception ignored){}}
+            }
             if(!preferred.isEmpty()&&!preferred.equals(xmltvUrl))try{loadXmltv(preferred,out,true);}catch(Exception ignored){}
             return out;
         }finally{c.disconnect();}
@@ -447,7 +449,13 @@ public class MainActivity extends AppCompatActivity {
                         String normalized=normalizeEpgName(value);
                         Stream match=playlistNames.get(normalized);
                         if(match==null&&!normalized.isEmpty()){for(java.util.Map.Entry<String,Stream> candidate:playlistNames.entrySet()){String name=candidate.getKey();if(name.endsWith(" "+normalized)||normalized.endsWith(" "+name)){match=candidate.getValue();break;}}}
-                        if(match!=null){String playlistName=normalizeEpgName(match.name);aliasToPlaylistId.put(channelId,match.epgId==null||match.epgId.trim().isEmpty()?"name:"+playlistName:match.epgId.trim());}
+                        if(match!=null){
+                            String playlistName=normalizeEpgName(match.name),playlistTvgName=normalizeEpgName(match.epgName);
+                            String target=match.epgId==null||match.epgId.trim().isEmpty()?(!playlistTvgName.isEmpty()?"name:"+playlistTvgName:"name:"+playlistName):match.epgId.trim();
+                            aliasToPlaylistId.put(channelId,target);
+                            if(!playlistName.isEmpty())wanted.putIfAbsent("name:"+playlistName,match);
+                            if(!playlistTvgName.isEmpty())wanted.putIfAbsent("name:"+playlistTvgName,match);
+                        }
                     }else if("title".equals(field)&&title!=null&&title.length()<1000)title+=value;
                     else if("desc".equals(field)&&desc!=null&&desc.length()<3000)desc+=value;
                 }else if(event==XmlPullParser.END_TAG){
