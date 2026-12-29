@@ -392,15 +392,24 @@ public class MainActivity extends AppCompatActivity {
             if(authority==null||authority.isEmpty())return "";
             String serverPath=uri.getPath()==null?"":uri.getPath().replaceAll("/+$","");
             String lowerPath=serverPath.toLowerCase(Locale.ROOT);
-            String path;
-            if(lowerPath.endsWith("/get.php"))path=serverPath.substring(0,serverPath.length()-8)+"/xmltv.php";
-            else if(lowerPath.endsWith("/xmltv.php"))path=serverPath;
-            else if(serverPath.isEmpty())path="/xmltv.php";
-            else path=serverPath+"/xmltv.php";
-            if(!path.startsWith("/"))path="/"+path;
             String user=p.user==null?"":p.user,pass=p.pass==null?"":p.pass;
             if(user.isEmpty())user=uri.getQueryParameter("username");
             if(pass.isEmpty())pass=uri.getQueryParameter("password");
+            String path;
+            if(lowerPath.endsWith("/get.php"))path=serverPath.substring(0,serverPath.length()-8)+"/xmltv.php";
+            else if(lowerPath.endsWith("/xmltv.php"))path=serverPath;
+            else if((user==null||user.isEmpty()||pass==null||pass.isEmpty())&&!serverPath.isEmpty()){
+                // Xtream M3U URLs commonly embed credentials as /username/password/output-id.
+                // Extract them and request XMLTV from the server root, not from that URL path.
+                String[] parts=serverPath.split("/");
+                if(parts.length>=4&&!parts[1].isEmpty()&&!parts[2].isEmpty()){
+                    if(user==null||user.isEmpty())user=android.net.Uri.decode(parts[1]);
+                    if(pass==null||pass.isEmpty())pass=android.net.Uri.decode(parts[2]);
+                    path="/xmltv.php";
+                }else path=serverPath+"/xmltv.php";
+            }else if(serverPath.isEmpty())path="/xmltv.php";
+            else path=serverPath+"/xmltv.php";
+            if(!path.startsWith("/"))path="/"+path;
             if(user==null||user.isEmpty()||pass==null||pass.isEmpty())return "";
             return scheme+"://"+authority+path+"?username="+enc(user)+"&password="+enc(pass);
         }catch(Exception e){return "";}
