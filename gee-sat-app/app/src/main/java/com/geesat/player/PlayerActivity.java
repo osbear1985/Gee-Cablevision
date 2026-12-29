@@ -50,7 +50,7 @@ public class PlayerActivity extends AppCompatActivity {
     private int retryDelayMs=3000;
     private int retryChannelIndex=-1;
     private final Runnable hideLiveInfo=()->{if(liveInfoText!=null)liveInfoText.animate().alpha(0f).setDuration(450).start();if(playbackClockText!=null)playbackClockText.animate().alpha(0f).setDuration(450).start();};
-    private int aspectMode=0;
+    private int aspectMode=2;
     private boolean remoteLiveHlsApplied=false;
     private String originalLiveCastUrl=null;
     private final String[] aspectNames={"Best Fit","Fit Screen","Fill","16:9","4:3","Center"};
@@ -136,7 +136,7 @@ public class PlayerActivity extends AppCompatActivity {
                 }
             }
         });
-        playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);
+        playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);playerView.setPlayer(player);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         if(isLiveTvPlayback()){
             // Live TV uses dedicated channel-switch controls, not VOD seeking.
             playerView.setShowRewindButton(false);
@@ -334,7 +334,7 @@ public class PlayerActivity extends AppCompatActivity {
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0x44000000);stage.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(stage);
         detachPlayerView();
-        if(screen!=0){stage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));root.bringToFront();root.setBackgroundColor(0x55000000);}
+        if(screen!=0){root.bringToFront();root.setBackgroundColor(0x55000000);}
         if(screen==0){
             android.widget.FrameLayout videoStage=new android.widget.FrameLayout(this);
             videoStage.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -364,10 +364,11 @@ public class PlayerActivity extends AppCompatActivity {
             buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99777777);root.addView(top,new LinearLayout.LayoutParams(-1,320));
-        top.setBackgroundColor(0x99507090);
-        LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);top.addView(info,new LinearLayout.LayoutParams(0,-1,1));
-        String name=currentTitle();info.setPadding(6,8,12,8);TextView selectedTitle=label(name,20,Color.WHITE);selectedTitle.setSingleLine(true);selectedTitle.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);selectedTitle.setMarqueeRepeatLimit(-1);selectedTitle.setSelected(true);info.addView(selectedTitle);MainActivity.EpgProgram program=currentProgram();
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99507090);root.addView(top,new LinearLayout.LayoutParams(-1,dp(240)));
+        android.widget.FrameLayout preview=new android.widget.FrameLayout(this);preview.setBackgroundColor(Color.BLACK);top.addView(preview,new LinearLayout.LayoutParams(0,-1,0.34f));
+        playerView.setUseController(false);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);preview.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setPadding(dp(12),dp(8),dp(12),dp(8));top.addView(info,new LinearLayout.LayoutParams(0,-1,0.66f));
+        String name=currentTitle();TextView selectedTitle=label(name,20,Color.WHITE);selectedTitle.setSingleLine(true);selectedTitle.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);selectedTitle.setMarqueeRepeatLimit(-1);selectedTitle.setSelected(true);info.addView(selectedTitle);MainActivity.EpgProgram program=currentProgram();
         if(program!=null){info.addView(label(time(program.start)+" – "+time(program.end),14,MINT));info.addView(label(program.title,17,Color.WHITE));ScrollView descScroll=new ScrollView(this);String description=program.description==null||program.description.trim().isEmpty()?"No program description provided by the TV provider.":program.description;TextView desc=label(description,14,0xffd4e2f2);desc.setMaxLines(8);desc.setEllipsize(null);desc.setPadding(10,2,10,4);descScroll.addView(desc);info.addView(descScroll,new LinearLayout.LayoutParams(-1,0,1));MainActivity.EpgProgram next=nextProgram(program);if(next!=null){info.addView(label("NEXT  "+time(next.start)+" – "+time(next.end)+"  "+next.title,13,MINT));}}
         else {info.addView(label("Program information unavailable",14,0xffb9c9dc));info.addView(label("Program description will appear here when supplied by your TV provider.",14,0xffd4e2f2));}
         if(screen==2){
@@ -384,7 +385,7 @@ public class PlayerActivity extends AppCompatActivity {
             Button updateGuide=quickButton("UPDATE TV GUIDE");tools.addView(updateGuide,new LinearLayout.LayoutParams(0,-1,1));updateGuide.setOnClickListener(v->refreshTvGuide());
             Button settings=quickButton("SETTINGS");tools.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
         }else{
-            LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(210),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);if(selectedCategoryView!=null)selectedCategoryView.post(()->selectedCategoryView.requestFocus());
+            LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(250),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);if(selectedCategoryView!=null)selectedCategoryView.post(()->selectedCategoryView.requestFocus());
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button back=quickButton("MENU");back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(130),48));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
@@ -510,7 +511,7 @@ public class PlayerActivity extends AppCompatActivity {
     private long guideStart(){long now=System.currentTimeMillis();long half=30L*60L*1000L;return (now/half)*half;}
     private void buildTimeHeader(LinearLayout timeline){
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff263f5e);
-        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(230,-1));
+        TextView date=label(new SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date()),12,0xff4cbaff);date.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);header.addView(date,new LinearLayout.LayoutParams(dp(220),-1));
         long start=guideStart();for(int j=0;j<6;j++){TextView hour=label(time(start+j*30L*60L*1000L),12,Color.WHITE);hour.setSingleLine(true);hour.setGravity(Gravity.CENTER);hour.setPadding(2,4,2,4);hour.setBackground(makeBorder(0xAA686868));header.addView(hour,new LinearLayout.LayoutParams(0,-1,1));}
         timeline.addView(header,new LinearLayout.LayoutParams(-1,48));
     }
@@ -529,9 +530,9 @@ public class PlayerActivity extends AppCompatActivity {
         while(nextGuideIndex<urls.size()&&added<amount){
             int i=nextGuideIndex++;String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";
             if(!isEnabled(g)||prefs.getBoolean("locked_"+g,false)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&selectedCategory.equals("__SPORTS__")&&!matchesSelectedSports(i,g))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals("__SPORTS__")&&!selectedCategory.equals(g)))continue;
-            final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,76));
+            final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,dp(88)));
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
-            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(180,-1));
+            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(dp(220),-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
             ArrayList<MainActivity.EpgProgram> list=findEpgForChannel(i);
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
