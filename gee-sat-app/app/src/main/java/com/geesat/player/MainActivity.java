@@ -609,7 +609,30 @@ public class MainActivity extends AppCompatActivity {
             }
         }finally{connection.disconnect();}
     }
-    private String get(String address)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","GeeSat/1.0");try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line).append('\n');r.close();return b.toString();}finally{c.disconnect();}}
+    private String get(String address)throws Exception{
+        URL current=new URL(address);
+        for(int redirects=0;redirects<=8;redirects++){
+            String protocol=current.getProtocol();
+            if(!"http".equalsIgnoreCase(protocol)&&!"https".equalsIgnoreCase(protocol))throw new Exception("API redirect used an unsupported protocol.");
+            HttpURLConnection c=(HttpURLConnection)current.openConnection();
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(20000);c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent","GeeSat/1.0");c.setRequestProperty("Accept","application/json,text/plain,*/*");
+            int code=c.getResponseCode();
+            if(code==301||code==302||code==303||code==307||code==308){
+                String location=c.getHeaderField("Location");c.disconnect();
+                if(location==null||location.trim().isEmpty())throw new Exception("HTTP "+code+" redirect did not include a destination.");
+                current=new URL(current,location.trim());continue;
+            }
+            if(code<200||code>=300){c.disconnect();throw new Exception("HTTP "+code);}
+            try{
+                BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream()));
+                StringBuilder b=new StringBuilder();String line;
+                while((line=reader.readLine())!=null)b.append(line).append('\n');
+                reader.close();return b.toString();
+            }finally{c.disconnect();}
+        }
+        throw new Exception("API URL redirected too many times.");
+    }
     private String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
     @Override protected void onResume(){
         super.onResume();
