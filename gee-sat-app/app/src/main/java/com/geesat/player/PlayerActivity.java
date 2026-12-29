@@ -332,6 +332,14 @@ public class PlayerActivity extends AppCompatActivity {
     private void showScreen(){
         android.widget.FrameLayout stage=new android.widget.FrameLayout(this);
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        if(screen==2&&getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0){
+            android.widget.FrameLayout tvVideoLayer=new android.widget.FrameLayout(this){
+                @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);if(w>0&&h>0){android.widget.FrameLayout.LayoutParams lp=(android.widget.FrameLayout.LayoutParams)playerView.getLayoutParams();if(lp==null)lp=new android.widget.FrameLayout.LayoutParams((int)(w*.42f),(int)(h*.46f));lp.width=(int)(w*.42f);lp.height=(int)(h*.46f);lp.leftMargin=(int)(w*.295f);lp.topMargin=(int)(h*.145f);playerView.setLayoutParams(lp);}}
+            };
+            tvVideoLayer.setClipChildren(true);tvVideoLayer.setClipToPadding(true);
+            playerView.setUseController(false);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);tvVideoLayer.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            stage.addView(tvVideoLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        }
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0x44000000);stage.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(stage);
         detachPlayerView();
         if(screen!=0){root.bringToFront();root.setBackgroundColor(0x55000000);}
@@ -548,7 +556,7 @@ public class PlayerActivity extends AppCompatActivity {
             if(!isEnabled(g)||prefs.getBoolean("locked_"+g,false)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&selectedCategory.equals("__SPORTS__")&&!matchesSelectedSports(i,g))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals("__SPORTS__")&&!selectedCategory.equals(g)))continue;
             final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,dp(62)));
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
-            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(dp(220),-1));
+            TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),12,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);ch.setMarqueeRepeatLimit(-1);ch.setSelected(true);row.addView(ch,new LinearLayout.LayoutParams(dp(155),-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
             ArrayList<MainActivity.EpgProgram> list=findEpgForChannel(i);
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
