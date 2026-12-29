@@ -366,6 +366,14 @@ public class PlayerActivity extends AppCompatActivity {
             buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        boolean phoneMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0;
+        if(screen==2&&phoneMode){
+            categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);
+            ScrollView categoryOnlyScroll=new ScrollView(this);categoryOnlyScroll.addView(categoryRail);
+            root.addView(categoryOnlyScroll,new LinearLayout.LayoutParams(dp(270),-1));
+            buildCategories();
+            return;
+        }
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0x99507090);root.addView(top,new LinearLayout.LayoutParams(-1,dp(240)));
         android.widget.FrameLayout preview=new android.widget.FrameLayout(this);preview.setBackgroundColor(Color.BLACK);top.addView(preview,new LinearLayout.LayoutParams(0,-1,0.34f));
         playerView.setUseController(false);playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);preview.addView(playerView,new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -616,7 +624,15 @@ public class PlayerActivity extends AppCompatActivity {
     private MainActivity.EpgProgram programFor(String id){if(id==null||id.isEmpty())return null;ArrayList<MainActivity.EpgProgram> list=MainActivity.epgByChannel.get(id);if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return null;}
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
-    @Override public void onBackPressed(){String kind=getIntent().getStringExtra("kind");if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;finish();return;}if(fromBrowse){finish();return;}if(kind!=null&&!"Live TV".equals(kind)){finish();return;}if(screen==0){screen=1;showScreen();}else if(screen==1){screen=2;showScreen();}else{screen=1;showScreen();}}
+    @Override public void onBackPressed(){
+        String kind=getIntent().getStringExtra("kind");
+        if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;finish();return;}
+        if(kind!=null&&!"Live TV".equals(kind)){finish();return;}
+        if(screen==0){screen=1;showScreen();return;}
+        if(screen==1){screen=2;showScreen();return;}
+        if(fromBrowse){finish();return;}
+        screen=1;showScreen();
+    }
     @Override protected void onDestroy(){liveInfoHandler.removeCallbacks(hideLiveInfo);if(retryPlayback!=null)retryHandler.removeCallbacks(retryPlayback);epgExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onStop(){super.onStop();
         // Keep the shared player alive while the user browses other Gee Sat sections.
