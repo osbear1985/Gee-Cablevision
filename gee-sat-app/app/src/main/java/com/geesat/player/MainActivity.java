@@ -501,6 +501,29 @@ public class MainActivity extends AppCompatActivity {
         }
         return false;
     }
+    private HttpURLConnection openXmltvConnection(String address)throws Exception{
+        URL current=new URL(address);
+        for(int redirects=0;redirects<=8;redirects++){
+            String protocol=current.getProtocol();
+            if(!"http".equalsIgnoreCase(protocol)&&!"https".equalsIgnoreCase(protocol))throw new Exception("XMLTV redirect used an unsupported protocol.");
+            HttpURLConnection connection=(HttpURLConnection)current.openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(20000);connection.setReadTimeout(60000);
+            connection.setRequestProperty("User-Agent","GeeSat/1.0");
+            connection.setRequestProperty("Accept","application/xml,text/xml,application/gzip,*/*");
+            int code=connection.getResponseCode();
+            if(code==301||code==302||code==303||code==307||code==308){
+                String location=connection.getHeaderField("Location");
+                connection.disconnect();
+                if(location==null||location.trim().isEmpty())throw new Exception("XMLTV HTTP "+code+" redirect did not include a destination.");
+                current=new URL(current,location.trim());
+                continue;
+            }
+            if(code<200||code>=300){connection.disconnect();throw new Exception("XMLTV HTTP "+code);}
+            return connection;
+        }
+        throw new Exception("XMLTV URL redirected too many times.");
+    }
     private void loadXmltv(String address,ArrayList<Stream> streams)throws Exception{loadXmltv(address,streams,false);}
     private void loadXmltv(String address,ArrayList<Stream> streams,boolean fallback)throws Exception{
         java.util.HashMap<String,Stream> wanted=new java.util.HashMap<>();
@@ -510,7 +533,7 @@ public class MainActivity extends AppCompatActivity {
             String tvgName=normalizeEpgName(st.epgName);if(!tvgName.isEmpty())wanted.put("name:"+tvgName,st);
         }
         if(wanted.isEmpty())throw new Exception("No live channel identifiers found");
-        HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();connection.setConnectTimeout(20000);connection.setReadTimeout(60000);connection.setRequestProperty("User-Agent","GeeSat/1.0");
+        HttpURLConnection connection=openXmltvConnection(address);
         java.util.HashMap<String,String> aliasToPlaylistId=new java.util.HashMap<>();
         java.util.HashMap<String,Stream> playlistNames=new java.util.HashMap<>();
         for(Stream st:streams)if("Live TV".equals(st.kind)){String a=normalizeEpgName(st.name),b=normalizeEpgName(st.epgName);if(!a.isEmpty())playlistNames.putIfAbsent(a,st);if(!b.isEmpty())playlistNames.putIfAbsent(b,st);}
