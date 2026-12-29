@@ -533,7 +533,7 @@ public class PlayerActivity extends AppCompatActivity {
             TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
             TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),14,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(ch,new LinearLayout.LayoutParams(180,-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
-            String id=epgIds!=null&&i<epgIds.size()?epgIds.get(i):"";String streamId=MainActivity.liveProviderStreamIds!=null&&i<MainActivity.liveProviderStreamIds.size()?MainActivity.liveProviderStreamIds.get(i):"";ArrayList<MainActivity.EpgProgram> list=(id==null||id.isEmpty())?null:MainActivity.epgByChannel.get(id);if(list==null&&streamId!=null&&!streamId.isEmpty())list=MainActivity.epgByChannel.get(streamId);if(list==null&&MainActivity.liveChannelEpgNames!=null&&i<MainActivity.liveChannelEpgNames.size()){String n=MainActivity.liveChannelEpgNames.get(i);if(n!=null&&!n.trim().isEmpty())list=MainActivity.epgByChannel.get("name:"+n.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," "));}if(list==null&&titles!=null&&i<titles.size()){String n=titles.get(i);if(n!=null&&!n.trim().isEmpty())list=MainActivity.epgByChannel.get("name:"+n.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," "));}
+            ArrayList<MainActivity.EpgProgram> list=findEpgForChannel(i);
             long windowStart=guideStart(),windowEnd=windowStart+3L*60L*60L*1000L,cursor=windowStart;
             if(list!=null){for(MainActivity.EpgProgram p:list){if(p.end<=windowStart||p.start>=windowEnd)continue;long ps=Math.max(windowStart,p.start),pe=Math.min(windowEnd,p.end);if(ps>cursor)addEvent(events,"",ps-cursor);addEvent(events,p.title,Math.max(1,pe-ps));cursor=Math.max(cursor,pe);}}
             if(cursor<windowEnd)addEvent(events,list==null?"No guide data":"",windowEnd-cursor);
@@ -572,22 +572,16 @@ public class PlayerActivity extends AppCompatActivity {
         for(int i=0;i<items.length();i++){JSONObject item=items.optJSONObject(i);choices[i+1]=item==null?"Playlist "+(i+1):item.optString("name","Playlist "+(i+1));}
         showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Switch playlist").setItems(choices,(dialog,which)->{Intent intent=new Intent(this,MainActivity.class);if(which>0)intent.putExtra("open_playlist_name",choices[which]);else intent.putExtra("open_playlist_manager",true);startActivity(intent);finish();}).setNegativeButton("Cancel",null).create());
     }
-    private ArrayList<MainActivity.EpgProgram> selectedEpgList(){
-        if(selectedChannel<0)return null;
-        if(epgIds!=null&&selectedChannel<epgIds.size()){
-            ArrayList<MainActivity.EpgProgram> found=findEpgById(epgIds.get(selectedChannel));
-            if(found!=null&&!found.isEmpty())return found;
-        }
-        if(MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size()){
-            ArrayList<MainActivity.EpgProgram> found=findEpgById(MainActivity.liveProviderStreamIds.get(selectedChannel));
-            if(found!=null&&!found.isEmpty())return found;
-        }
-        if(MainActivity.liveChannelEpgNames!=null&&selectedChannel<MainActivity.liveChannelEpgNames.size()){
-            ArrayList<MainActivity.EpgProgram> found=findEpgByName(MainActivity.liveChannelEpgNames.get(selectedChannel));
-            if(found!=null&&!found.isEmpty())return found;
-        }
-        if(titles!=null&&selectedChannel<titles.size())return findEpgByName(titles.get(selectedChannel));
+    private ArrayList<MainActivity.EpgProgram> findEpgForChannel(int index){
+        if(index<0)return null;
+        if(epgIds!=null&&index<epgIds.size()){ArrayList<MainActivity.EpgProgram> found=findEpgById(epgIds.get(index));if(found!=null)return found;}
+        if(MainActivity.liveProviderStreamIds!=null&&index<MainActivity.liveProviderStreamIds.size()){ArrayList<MainActivity.EpgProgram> found=findEpgById(MainActivity.liveProviderStreamIds.get(index));if(found!=null)return found;}
+        if(MainActivity.liveChannelEpgNames!=null&&index<MainActivity.liveChannelEpgNames.size()){ArrayList<MainActivity.EpgProgram> found=findEpgByName(MainActivity.liveChannelEpgNames.get(index));if(found!=null)return found;}
+        if(titles!=null&&index<titles.size())return findEpgByName(titles.get(index));
         return null;
+    }
+    private ArrayList<MainActivity.EpgProgram> selectedEpgList(){
+        return findEpgForChannel(selectedChannel);
     }
     private ArrayList<MainActivity.EpgProgram> findEpgById(String value){
         if(value==null||value.trim().isEmpty())return null;
@@ -608,7 +602,8 @@ public class PlayerActivity extends AppCompatActivity {
         for(java.util.Map.Entry<String,ArrayList<MainActivity.EpgProgram>> entry:MainActivity.epgByChannel.entrySet()){
             if(entry.getKey()!=null&&entry.getKey().startsWith("name:")){
                 String candidate=entry.getKey().substring(5).toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");
-                if(candidate.equals(normalized)&&entry.getValue()!=null&&!entry.getValue().isEmpty())return entry.getValue();
+                boolean related=candidate.equals(normalized)||candidate.endsWith(" "+normalized)||normalized.endsWith(" "+candidate);
+                if(related&&entry.getValue()!=null&&!entry.getValue().isEmpty())return entry.getValue();
             }
         }
         return null;
