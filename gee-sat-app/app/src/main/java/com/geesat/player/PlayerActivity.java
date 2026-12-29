@@ -399,7 +399,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void showTranslucentDialog(android.app.AlertDialog dialog){dialog.setOnShowListener(v->{if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xB810243D));});dialog.show();}
     private void openMultiView(){showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Multi-view").setMessage("Multi-view layout is not yet wired to multiple player surfaces.").setPositiveButton("OPEN TV GUIDE",(d,w)->{screen=1;showScreen();}).setNegativeButton("CANCEL",null).create());}
     private void requestPlaylistRefresh(){showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Update channels / playlists").setMessage("Open the playlist manager so you can reload the saved playlist from its provider?").setNegativeButton("CANCEL",null).setPositiveButton("UPDATE",(d,w)->{MainActivity.returnSection="Live TV";Intent i=new Intent(this,MainActivity.class);i.putExtra("open_playlist_manager",true);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);finish();}).create());}
-    private void refreshTvGuide(){MainActivity.epgByChannel.clear();epgFallbackStarted=false;loadProviderEpgFallback();toast("Refreshing available TV guide information…");if(screen==1)showScreen();}
+    private void refreshTvGuide(){epgFallbackStarted=false;loadProviderEpgFallback();toast("Refreshing available TV guide information…");if(screen==1)showScreen();}
     private void openParentalControls(){java.util.LinkedHashSet<String> cats=new java.util.LinkedHashSet<>();if(groups!=null)cats.addAll(groups);LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);EditText pin=new EditText(this);pin.setHint("4-digit PIN");pin.setInputType( android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});pin.setText(prefs.getString("parental_pin",""));box.addView(pin);ScrollView sc=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);sc.addView(list);ArrayList<CheckBox> controls=new ArrayList<>();for(String cat:cats){CheckBox cb=new CheckBox(this);cb.setText(cat);cb.setTextColor(Color.WHITE);cb.setChecked(prefs.getBoolean("locked_"+cat,false));controls.add(cb);list.addView(cb);}box.addView(sc,new LinearLayout.LayoutParams(-1,dp(330)));showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Parental controls").setMessage("Select categories to lock and set a four-digit PIN.").setView(box).setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->{String value=pin.getText().toString();if(value.length()!=4){toast("Enter a 4-digit PIN");return;}SharedPreferences.Editor edit=prefs.edit().putString("parental_pin",value);int i=0;for(String cat:cats)edit.putBoolean("locked_"+cat,controls.get(i++).isChecked());edit.apply();if(urls!=null&&selectedChannel>=0&&selectedChannel<urls.size()&&!isChannelEnabled(selectedChannel)){if(player!=null)player.stop();int next=findNextEnabledChannel(selectedChannel,1);if(next>=0){selectedChannel=next;playChannelAt(next);}else{screen=1;showScreen();}}toast("Parental controls saved");}).create());}
     private void openSportsGuide(){String[] sports={"Baseball","Basketball","Football","Hockey","Soccer","Golf","Tennis","Combat Sports","Motorsports"};boolean[] checked=new boolean[sports.length];for(int i=0;i<sports.length;i++)checked[i]=prefs.getBoolean("sports_"+sports[i],false);showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Sports TV Guide").setMultiChoiceItems(sports,checked,(d,w,on)->checked[w]=on).setNegativeButton("CANCEL",null).setPositiveButton("SHOW GUIDE",(d,w)->{java.util.HashSet<String> selected=new java.util.HashSet<>();for(int i=0;i<sports.length;i++)if(checked[i])selected.add(sports[i]);prefs.edit().putStringSet("sports_categories",selected).apply();selectedCategory="__SPORTS__";screen=1;showScreen();}).create());}
     private void openSettingsMenu(){String[] items={"General","Login / Edit Playlist / Delete","TV Guide","Guide Appearance","Playback","Remote Control","Parental Controls","View Sports Guide"};showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Settings").setItems(items,(d,which)->openSettingsSection(items[which])).setNegativeButton("CLOSE",null).create());}
@@ -573,10 +573,44 @@ public class PlayerActivity extends AppCompatActivity {
         showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Switch playlist").setItems(choices,(dialog,which)->{Intent intent=new Intent(this,MainActivity.class);if(which>0)intent.putExtra("open_playlist_name",choices[which]);else intent.putExtra("open_playlist_manager",true);startActivity(intent);finish();}).setNegativeButton("Cancel",null).create());
     }
     private ArrayList<MainActivity.EpgProgram> selectedEpgList(){
-        if(epgIds!=null&&selectedChannel>=0&&selectedChannel<epgIds.size()){String id=epgIds.get(selectedChannel);if(id!=null&&!id.isEmpty()){ArrayList<MainActivity.EpgProgram> found=MainActivity.epgByChannel.get(id);if(found!=null)return found;}}
-        if(MainActivity.liveProviderStreamIds!=null&&selectedChannel>=0&&selectedChannel<MainActivity.liveProviderStreamIds.size()){String id=MainActivity.liveProviderStreamIds.get(selectedChannel);if(id!=null&&!id.isEmpty()){ArrayList<MainActivity.EpgProgram> found=MainActivity.epgByChannel.get(id);if(found!=null)return found;}}
-        if(MainActivity.liveChannelEpgNames!=null&&selectedChannel>=0&&selectedChannel<MainActivity.liveChannelEpgNames.size()){String name=MainActivity.liveChannelEpgNames.get(selectedChannel);if(name!=null&&!name.trim().isEmpty()){ArrayList<MainActivity.EpgProgram> found=MainActivity.epgByChannel.get("name:"+name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," "));if(found!=null)return found;}}
-        if(titles!=null&&selectedChannel>=0&&selectedChannel<titles.size()){String name=titles.get(selectedChannel);if(name!=null&&!name.trim().isEmpty()){String key="name:"+name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");return MainActivity.epgByChannel.get(key);}}
+        if(selectedChannel<0)return null;
+        if(epgIds!=null&&selectedChannel<epgIds.size()){
+            ArrayList<MainActivity.EpgProgram> found=findEpgById(epgIds.get(selectedChannel));
+            if(found!=null&&!found.isEmpty())return found;
+        }
+        if(MainActivity.liveProviderStreamIds!=null&&selectedChannel<MainActivity.liveProviderStreamIds.size()){
+            ArrayList<MainActivity.EpgProgram> found=findEpgById(MainActivity.liveProviderStreamIds.get(selectedChannel));
+            if(found!=null&&!found.isEmpty())return found;
+        }
+        if(MainActivity.liveChannelEpgNames!=null&&selectedChannel<MainActivity.liveChannelEpgNames.size()){
+            ArrayList<MainActivity.EpgProgram> found=findEpgByName(MainActivity.liveChannelEpgNames.get(selectedChannel));
+            if(found!=null&&!found.isEmpty())return found;
+        }
+        if(titles!=null&&selectedChannel<titles.size())return findEpgByName(titles.get(selectedChannel));
+        return null;
+    }
+    private ArrayList<MainActivity.EpgProgram> findEpgById(String value){
+        if(value==null||value.trim().isEmpty())return null;
+        String wanted=value.trim();
+        ArrayList<MainActivity.EpgProgram> found=MainActivity.epgByChannel.get(wanted);
+        if(found!=null&&!found.isEmpty())return found;
+        for(java.util.Map.Entry<String,ArrayList<MainActivity.EpgProgram>> entry:MainActivity.epgByChannel.entrySet()){
+            if(entry.getKey()!=null&&entry.getKey().trim().equalsIgnoreCase(wanted)&&entry.getValue()!=null&&!entry.getValue().isEmpty())return entry.getValue();
+        }
+        return null;
+    }
+    private ArrayList<MainActivity.EpgProgram> findEpgByName(String value){
+        if(value==null||value.trim().isEmpty())return null;
+        String normalized=value.toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");
+        if(normalized.isEmpty())return null;
+        ArrayList<MainActivity.EpgProgram> found=MainActivity.epgByChannel.get("name:"+normalized);
+        if(found!=null&&!found.isEmpty())return found;
+        for(java.util.Map.Entry<String,ArrayList<MainActivity.EpgProgram>> entry:MainActivity.epgByChannel.entrySet()){
+            if(entry.getKey()!=null&&entry.getKey().startsWith("name:")){
+                String candidate=entry.getKey().substring(5).toLowerCase(Locale.ROOT).replaceAll("\\[[^]]*\\]","").replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");
+                if(candidate.equals(normalized)&&entry.getValue()!=null&&!entry.getValue().isEmpty())return entry.getValue();
+            }
+        }
         return null;
     }
     private MainActivity.EpgProgram currentProgram(){ArrayList<MainActivity.EpgProgram> list=selectedEpgList();if(list==null)return null;long now=System.currentTimeMillis();for(MainActivity.EpgProgram p:list)if(p.start<=now&&p.end>now)return p;return null;}
