@@ -555,7 +555,7 @@ public class PlayerActivity extends AppCompatActivity {
             int i=nextGuideIndex++;String g=groups!=null&&i<groups.size()?groups.get(i):"Uncategorized";
             if(!isEnabled(g)||prefs.getBoolean("locked_"+g,false)||(selectedCategory!=null&&selectedCategory.equals("__FAVORITES__")&&!isFavoriteChannel(i))||(selectedCategory!=null&&selectedCategory.equals("__SPORTS__")&&!matchesSelectedSports(i,g))||(selectedCategory!=null&&!selectedCategory.equals("__FAVORITES__")&&!selectedCategory.equals("__SPORTS__")&&!selectedCategory.equals(g)))continue;
             final int index=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setBackground(makeBorder(i==selectedChannel?0xBB777777:0x99707070));guideRows.addView(row,new LinearLayout.LayoutParams(-1,dp(62)));
-            TextView number=label(String.valueOf(i+1),14,MINT);row.addView(number);
+            TextView number=label(String.valueOf(i+1),14,MINT);number.setGravity(Gravity.CENTER);row.addView(number,new LinearLayout.LayoutParams(dp(30),-1));
             TextView ch=label(titles!=null&&i<titles.size()?titles.get(i):"Channel "+(i+1),12,Color.WHITE);ch.setSingleLine(true);ch.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);ch.setMarqueeRepeatLimit(-1);ch.setSelected(true);row.addView(ch,new LinearLayout.LayoutParams(dp(125),-1));
             LinearLayout events=new LinearLayout(this);events.setOrientation(LinearLayout.HORIZONTAL);row.addView(events,new LinearLayout.LayoutParams(0,-1,1));
             ArrayList<MainActivity.EpgProgram> list=findEpgForChannel(i);
