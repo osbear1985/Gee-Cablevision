@@ -271,10 +271,14 @@ public class PlayerActivity extends AppCompatActivity {
     private void persistSelectedChannel(){if(urls==null||selectedChannel<0||selectedChannel>=urls.size())return;android.content.SharedPreferences p=getSharedPreferences("geesat_playlists",MODE_PRIVATE);p.edit().putInt("last_live_channel_index",selectedChannel).putString("last_live_channel_url",urls.get(selectedChannel)).putString("last_live_channel_title",titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"").apply();addChannelHistory();}
     private int findNextChannelInCurrentGuideCategory(int start,int direction){
         if(urls==null||urls.isEmpty())return -1;
-        boolean favoritesOnly="__FAVORITES__".equals(selectedCategory);
         for(int step=1;step<=urls.size();step++){
             int index=((start+direction*step)%urls.size()+urls.size())%urls.size();
-            if(isChannelEnabled(index)&&(!favoritesOnly||isFavoriteChannel(index)))return index;
+            String category=groups!=null&&index<groups.size()?groups.get(index):"Uncategorized";
+            if(!isChannelEnabled(index))continue;
+            if(selectedCategory==null||"__ALL__".equals(selectedCategory))return index;
+            if("__FAVORITES__".equals(selectedCategory)){if(isFavoriteChannel(index))return index;continue;}
+            if("__SPORTS__".equals(selectedCategory)){if(matchesSelectedSports(index,category))return index;continue;}
+            if(selectedCategory.equals(category))return index;
         }
         return -1;
     }
