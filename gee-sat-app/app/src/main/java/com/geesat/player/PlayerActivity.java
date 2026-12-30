@@ -640,6 +640,8 @@ public class PlayerActivity extends AppCompatActivity {
         String kind=getIntent().getStringExtra("kind");
         if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;finish();return;}
         if(kind!=null&&!"Live TV".equals(kind)){finish();return;}
+        boolean tvMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1;
+        if(tvMode&&(screen==1||screen==2)){finish();return;}
         if(screen==0){screen=1;showScreen();return;}
         if(screen==1){screen=2;showScreen();return;}
         if(fromBrowse){finish();return;}
