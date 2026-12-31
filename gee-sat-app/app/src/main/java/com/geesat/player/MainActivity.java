@@ -833,6 +833,11 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showTranslucentDialog(AlertDialog dialog){dialog.setOnShowListener(v->{if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xB810243D));});dialog.show();}
     private void showFavoriteAction(Stream st){boolean saved=prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(st.url);showTranslucentDialog(new AlertDialog.Builder(this).setTitle(st.name).setItems(new String[]{saved?"Remove from Favorites":"Add to Favorites"},(d,w)->{java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));if(saved)f.remove(st.url);else f.add(st.url);prefs.edit().putStringSet("favorites",f).apply();toast(saved?"Removed from Favorites":"Added to Favorites");if("Favorites".equals(activeBrowseSection)&&currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);}).create());}
+    private void toggleBrowseFavorite(Stream st){
+        java.util.HashSet<String> f=new java.util.HashSet<>(prefs.getStringSet("favorites",new java.util.HashSet<>()));
+        boolean saved=f.contains(st.url);if(saved)f.remove(st.url);else f.add(st.url);
+        prefs.edit().putStringSet("favorites",f).apply();toast(saved?"Removed from Favorites":"Added to Favorites");
+    }
     private void addStreamRow(LinearLayout list,Stream st){
         boolean live="Live TV".equals(st.kind);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(8,5,8,5);
@@ -843,6 +848,9 @@ public class MainActivity extends AppCompatActivity {
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,live?94:104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
+        if(!live){
+            TextView hint=text("Long-press for favorite options",10,0xff83d7ef);hint.setPadding(4,0,4,3);details.addView(hint,match(-2));
+        }
         if(live){
             EpgProgram program=currentProgramForStream(st);
             String schedule=program==null?"Guide information unavailable":((program.start<=System.currentTimeMillis()&&program.end>System.currentTimeMillis())?"NOW  ":"NEXT  ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.end))+"  •  "+program.title;
@@ -927,6 +935,16 @@ public class MainActivity extends AppCompatActivity {
         addSeriesBackButton(box,series);
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,210));
         TextView heading=text(series.name,19,Color.WHITE);heading.setTypeface(null,1);box.addView(heading);
+        String plot=details.optString("plot",details.optString("description","Description not provided by provider."));
+        String genre=details.optString("genre",""),rating=details.optString("rating",""),released=details.optString("releaseDate",details.optString("releasedate",""));
+        StringBuilder summary=new StringBuilder(plot);
+        if(!genre.isEmpty())summary.append("\\nGenre: ").append(genre);
+        if(!released.isEmpty())summary.append("\\nRelease: ").append(released);
+        if(!rating.isEmpty())summary.append("\\nRating: ").append(rating);
+        TextView description=text(summary.toString(),13,0xffc9d9eb);description.setPadding(6,6,6,10);description.setMaxLines(5);description.setEllipsize(android.text.TextUtils.TruncateAt.END);box.addView(description,match(-2));
+        Button favorite=button(prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(series.url)?"REMOVE FROM FAVORITES":"ADD TO FAVORITES");
+        favorite.setOnClickListener(v->{toggleBrowseFavorite(series);favorite.setText(prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(series.url)?"REMOVE FROM FAVORITES":"ADD TO FAVORITES");});
+        box.addView(favorite,match(44));
         Spinner season=new Spinner(this);season.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,seasons));box.addView(season,match(48));
         ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Runnable render=()->{
