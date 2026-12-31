@@ -812,18 +812,19 @@ public class MainActivity extends AppCompatActivity {
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,live?94:104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
-        if("Movies".equals(st.kind)||"Series".equals(st.kind)){
+        EpgProgram program=currentProgramForStream(st);
+        if(program!=null){
+            String schedule=((program.start<=System.currentTimeMillis()&&program.end>System.currentTimeMillis())?"NOW  ":"NEXT  ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.end))+"  •  "+program.title;
+            TextView epg=text(schedule,12,0xff83d7ef);epg.setMaxLines(2);epg.setEllipsize(android.text.TextUtils.TruncateAt.END);epg.setPadding(4,1,4,4);details.addView(epg,match(-2));
+            if(program.description!=null&&!program.description.trim().isEmpty()){
+                TextView desc=text(program.description,11,0xffb8c9dc);desc.setMaxLines(3);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(4,0,4,3);details.addView(desc,match(-2));
+            }
+        }else if("Movies".equals(st.kind)||"Series".equals(st.kind)){
             TextView description=text(st.description==null||st.description.trim().isEmpty()?"Loading description…":st.description,11,0xffb8c9dc);
             description.setMaxLines(3);description.setEllipsize(android.text.TextUtils.TruncateAt.END);description.setPadding(4,1,4,4);details.addView(description,match(-2));
             loadBrowseDescription(st,description);
-        }
-        if(live){
-            EpgProgram program=currentProgramForStream(st);
-            String schedule=program==null?"Guide information unavailable":((program.start<=System.currentTimeMillis()&&program.end>System.currentTimeMillis())?"NOW  ":"NEXT  ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.end))+"  •  "+program.title;
-            TextView epg=text(schedule,12,0xff83d7ef);epg.setMaxLines(2);epg.setEllipsize(android.text.TextUtils.TruncateAt.END);epg.setPadding(4,1,4,4);details.addView(epg,match(-2));
-            if(program!=null&&program.description!=null&&!program.description.trim().isEmpty()){
-                TextView desc=text(program.description,11,0xffb8c9dc);desc.setMaxLines(2);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(4,0,4,3);details.addView(desc,match(-2));
-            }
+        }else if(live){
+            TextView epg=text("Guide information unavailable",12,0xff83d7ef);epg.setPadding(4,1,4,4);details.addView(epg,match(-2));
         }
         item.setFocusable(false);poster.setFocusable(false);
         item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
