@@ -86,7 +86,7 @@ public class MainActivity extends AppCompatActivity {
         Playlist(String n,String t,String s,String u,String p){name=n;type=t;server=s;user=u;pass=p;}
         JSONObject json() throws Exception { JSONObject o=new JSONObject();o.put("name",name);o.put("type",type);o.put("server",server);o.put("user",user);o.put("pass",pass);return o; }
     }
-    static class Stream { String name,url,group,kind,seriesId,server,streamBase,user,pass,artwork,epgId,epgName,providerStreamId; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
+    static class Stream { String name,url,group,kind,seriesId,server,streamBase,user,pass,artwork,epgId,epgName,providerStreamId,description; boolean descriptionLoaded,descriptionLoading; ArrayList<Stream> episodes; Stream(String n,String u){this(n,u,"Uncategorized","Live TV");} Stream(String n,String u,String g){this(n,u,g,"Live TV");} Stream(String n,String u,String g,String k){name=n;url=u;group=(g==null||g.isEmpty())?"Uncategorized":g;kind=k;} }
 
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);prefs=getSharedPreferences("geesat_playlists",MODE_PRIVATE);if(sharedPlayer==null)sharedPlayer=new ExoPlayer.Builder(getApplicationContext()).build();buildUi();restore();if(!prefs.contains("device_mode"))showDeviceOption(true);String requested=getIntent().getStringExtra("open_playlist_name");boolean forceManager=getIntent().getBooleanExtra("open_playlist_manager",false);String last=forceManager?"":(requested==null||requested.isEmpty()?prefs.getString("last_playlist_name",""):requested);if(!last.isEmpty()){for(Playlist p:playlists)if(p.name.equals(last)){autoResumeLastChannel=requested==null||requested.isEmpty();loadPlaylist(p);break;}}}
     private void showDeviceOption(boolean firstRun){
@@ -812,6 +812,11 @@ public class MainActivity extends AppCompatActivity {
         ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,live?94:104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
+        if("Movies".equals(st.kind)||"Series".equals(st.kind)){
+            TextView description=text(st.description==null||st.description.trim().isEmpty()?"Loading description…":st.description,11,0xffb8c9dc);
+            description.setMaxLines(3);description.setEllipsize(android.text.TextUtils.TruncateAt.END);description.setPadding(4,1,4,4);details.addView(description,match(-2));
+            loadBrowseDescription(st,description);
+        }
         if(live){
             EpgProgram program=currentProgramForStream(st);
             String schedule=program==null?"Guide information unavailable":((program.start<=System.currentTimeMillis()&&program.end>System.currentTimeMillis())?"NOW  ":"NEXT  ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(program.end))+"  •  "+program.title;
@@ -824,6 +829,26 @@ public class MainActivity extends AppCompatActivity {
         item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
         row.setOnLongClickListener(v->{showFavoriteAction(st);return true;});row.setOnKeyListener((v,key,event)->{if((key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||key==android.view.KeyEvent.KEYCODE_ENTER)&&event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){showFavoriteAction(st);return true;}return false;});
         list.addView(row);
+    }
+    private void loadBrowseDescription(Stream st,TextView target){
+        if(st.descriptionLoaded){target.setText(st.description==null||st.description.trim().isEmpty()?"Description not provided by provider.":st.description);return;}
+        if(st.server==null||st.server.isEmpty()){target.setText("Description not provided by playlist.");return;}
+        if(st.descriptionLoading)return;
+        st.descriptionLoading=true;
+        io.execute(()->{
+            String plot="";
+            try{
+                String action="Series".equals(st.kind)?"get_series_info":"get_vod_info";
+                String id=st.seriesId!=null&&!st.seriesId.isEmpty()?st.seriesId:st.providerStreamId;
+                String address=st.server+"/player_api.php?username="+enc(st.user)+"&password="+enc(st.pass)+"&action="+action+"&"+("Series".equals(st.kind)?"series_id":"vod_id")+"="+enc(id);
+                JSONObject response=new JSONObject(get(address));
+                JSONObject info=response.optJSONObject("info");if(info==null)info=response;
+                plot=info.optString("plot",info.optString("description","")).trim();
+            }catch(Exception ignored){}
+            final String result=plot;
+            st.description=result;st.descriptionLoaded=true;st.descriptionLoading=false;
+            runOnUiThread(()->{if(target.getWindowToken()!=null)target.setText(result.isEmpty()?"Description not provided by provider.":result);});
+        });
     }
     private void loadArtwork(String address,ImageView view,String kind){
         if(address==null||address.trim().isEmpty()){view.setImageDrawable(null);return;}
