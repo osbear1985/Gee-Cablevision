@@ -940,24 +940,20 @@ public class MainActivity extends AppCompatActivity {
         EpgProgram liveProgram=currentProgramForStream(movie);
         if(liveProgram!=null){
             String time=new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(liveProgram.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(liveProgram.end));
-            String details="NOW / "+time+"\n\n"+liveProgram.title+(liveProgram.description==null||liveProgram.description.trim().isEmpty()?"":"\n\n"+liveProgram.description);
+            String details="NOW / "+time+"\\n\\n"+liveProgram.title+(liveProgram.description==null||liveProgram.description.trim().isEmpty()?"":"\\n\\n"+liveProgram.description);
             showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create());
             return;
         }
-        if(movie.server==null||movie.server.isEmpty()){playStream(movie);return;}
-        toast("Loading movie details…");
+        toast("Looking up movie synopsis…");
         io.execute(()->{
-            try{
-                String id=movie.providerStreamId==null?"":movie.providerStreamId;
-                String address=movie.server+"/player_api.php?username="+enc(movie.user)+"&password="+enc(movie.pass)+"&action=get_vod_info&vod_id="+enc(id);
-                JSONObject response=new JSONObject(get(address));
-                JSONObject info=response.optJSONObject("info");if(info==null)info=response;
-                String plot=info.optString("plot",info.optString("description","Description not provided by provider."));
-                String genre=info.optString("genre","");String released=info.optString("releasedate",info.optString("releaseDate",""));
-                String rating=info.optString("rating","");String duration=info.optString("duration","");String director=info.optString("director","");
-                String details=plot+(genre.isEmpty()?"":"\n\nGenre: "+genre)+(released.isEmpty()?"":"\nRelease: "+released)+(duration.isEmpty()?"":"\nRuntime: "+duration)+(rating.isEmpty()?"":"\nRating: "+rating)+(director.isEmpty()?"":"\nDirector: "+director);
-                runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create()));
-            }catch(Exception e){runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create()));}
+            String plot=fetchOnlineMovieSynopsis(movie.name);
+            String details=plot.isEmpty()?"Movie description is not available.":plot;
+            runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this)
+                .setTitle(movie.name)
+                .setMessage(details)
+                .setNegativeButton("CLOSE",null)
+                .setPositiveButton("PLAY",(d,w)->playStream(movie))
+                .create()));
         });
     }
     private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(MINT);back.setOnClickListener(v->{browsingSeriesDetail=false;activeBrowseSection="Series";if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
