@@ -838,38 +838,72 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showBrowseFallback(Stream st,TextView target){
         if("Series".equals(st.kind)){target.setVisibility(View.GONE);return;}
-        target.setText("▶  Watch trailer on YouTube");target.setTextColor(0xff83d7ef);target.setTypeface(null,1);target.setVisibility(View.VISIBLE);target.setOnClickListener(v->openYouTubeTrailerSearch(st));
+        target.setText("Looking up movie synopsis…");target.setTextColor(0xffc9d9eb);target.setTypeface(null,0);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);
+        if(!st.descriptionLoading&&!st.descriptionLoaded){
+            st.descriptionLoading=true;
+            io.execute(()->{
+                String synopsis=fetchOnlineMovieSynopsis(st.name);
+                st.description=synopsis;st.descriptionLoaded=true;st.descriptionLoading=false;
+                runOnUiThread(()->{if(target.getWindowToken()!=null){target.setText(synopsis.isEmpty()?"Movie description is not available.":synopsis);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);}});
+            });
+        }
     }
-    private void openYouTubeTrailerSearch(Stream st){
-        String query=st.name+" official trailer";
-        activeBrowseSection="Movies";returnFromTrailer=true;
-        prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,true).putString(PREF_RETURN_PLAYLIST_NAME,currentPlaylist==null?"":currentPlaylist.name).putString("last_browse_section","Movies").apply();
-        android.net.Uri uri=android.net.Uri.parse("https://www.youtube.com/results?search_query="+android.net.Uri.encode(query));
-        try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}
-        catch(Exception e){toast("YouTube is not available on this device.");}
+    private String fetchOnlineMovieSynopsis(String movieName){
+        try{
+            String query=movieName+" film";
+            String searchUrl="https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="+enc(query)+"&format=json&srlimit=6";
+            JSONObject search=new JSONObject(get(searchUrl));
+            JSONArray results=search.optJSONObject("query").optJSONArray("search");
+            if(results==null||results.length()==0)return "";
+            String selected=results.getJSONObject(0).optString("title","");
+            for(int i=0;i<results.length();i++){
+                String candidate=results.getJSONObject(i).optString("title","");
+                String lower=candidate.toLowerCase(Locale.ROOT);
+                if(lower.contains(movieName.toLowerCase(Locale.ROOT))&&(lower.contains("(film)")||lower.contains("film"))){selected=candidate;break;}
+            }
+            if(selected.isEmpty())return "";
+            String sectionsUrl="https://en.wikipedia.org/w/api.php?action=parse&page="+enc(selected)+"&prop=sections&format=json";
+            JSONObject parsed=new JSONObject(get(sectionsUrl)).optJSONObject("parse");
+            if(parsed==null)return "";
+            JSONArray sections=parsed.optJSONArray("sections");String sectionIndex="";
+            if(sections!=null)for(int i=0;i<sections.length();i++){
+                JSONObject section=sections.getJSONObject(i);String title=section.optString("line","").toLowerCase(Locale.ROOT);
+                if(title.equals("plot")||title.equals("synopsis")||title.equals("story")){sectionIndex=section.optString("index","");break;}
+            }
+            String extractUrl="https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&titles="+enc(selected)+(sectionIndex.isEmpty()?"&exintro=1":"&exsection="+enc(sectionIndex));
+            JSONObject pages=new JSONObject(get(extractUrl)).optJSONObject("query").optJSONObject("pages");
+            if(pages==null)return "";
+            java.util.Iterator<String> keys=pages.keys();if(!keys.hasNext())return "";
+            String text=pages.getJSONObject(keys.next()).optString("extract","").trim();
+            if(text.isEmpty())return "";
+            if(text.length()>1800)text=text.substring(0,1800).trim();
+            return text;
+        }catch(Exception ignored){return "";}
     }
     private void loadBrowseDescription(Stream st,TextView target){
         if(st.descriptionLoaded){
             if(st.description==null||st.description.trim().isEmpty())showBrowseFallback(st,target);
-            else{target.setText(st.description);target.setVisibility(View.VISIBLE);}
+            else{target.setText(st.description);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);}
             return;
         }
-        if(st.server==null||st.server.isEmpty()){showBrowseFallback(st,target);return;}
         if(st.descriptionLoading)return;
         st.descriptionLoading=true;
         io.execute(()->{
             String plot="";
             try{
-                String action="Series".equals(st.kind)?"get_series_info":"get_vod_info";
-                String id=st.seriesId!=null&&!st.seriesId.isEmpty()?st.seriesId:st.providerStreamId;
-                String address=st.server+"/player_api.php?username="+enc(st.user)+"&password="+enc(st.pass)+"&action="+action+"&"+("Series".equals(st.kind)?"series_id":"vod_id")+"="+enc(id);
-                JSONObject response=new JSONObject(get(address));
-                JSONObject info=response.optJSONObject("info");if(info==null)info=response;
-                plot=info.optString("plot",info.optString("description","")).trim();
+                if(st.server!=null&&!st.server.isEmpty()){
+                    String action="Series".equals(st.kind)?"get_series_info":"get_vod_info";
+                    String id=st.seriesId!=null&&!st.seriesId.isEmpty()?st.seriesId:st.providerStreamId;
+                    String address=st.server+"/player_api.php?username="+enc(st.user)+"&password="+enc(st.pass)+"&action="+action+"&"+("Series".equals(st.kind)?"series_id":"vod_id")+"="+enc(id);
+                    JSONObject response=new JSONObject(get(address));
+                    JSONObject info=response.optJSONObject("info");if(info==null)info=response;
+                    plot=info.optString("plot",info.optString("description","")).trim();
+                }
             }catch(Exception ignored){}
+            if(plot.isEmpty()&&!"Series".equals(st.kind))plot=fetchOnlineMovieSynopsis(st.name);
             final String result=plot;
             st.description=result;st.descriptionLoaded=true;st.descriptionLoading=false;
-            runOnUiThread(()->{if(target.getWindowToken()!=null){if(result.isEmpty())showBrowseFallback(st,target);else{target.setText(result);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);}}});
+            runOnUiThread(()->{if(target.getWindowToken()!=null){if(result.isEmpty()&&"Series".equals(st.kind))target.setVisibility(View.GONE);else{target.setText(result.isEmpty()?"Movie description is not available.":result);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);}}});
         });
     }
     private void loadArtwork(String address,ImageView view,String kind){
