@@ -880,6 +880,19 @@ public class MainActivity extends AppCompatActivity {
             return text;
         }catch(Exception ignored){return "";}
     }
+    private String fetchProviderMovieSynopsis(Stream movie){
+        try{
+            if(movie.server==null||movie.server.isEmpty())return "";
+            String id=movie.providerStreamId;
+            if(id==null||id.trim().isEmpty())return "";
+            String address=movie.server+"/player_api.php?username="+enc(movie.user)+"&password="+enc(movie.pass)+"&action=get_vod_info&vod_id="+enc(id);
+            JSONObject response=new JSONObject(get(address));
+            JSONObject info=response.optJSONObject("info");if(info==null)info=response;
+            String plot=info.optString("plot",info.optString("description","")).trim();
+            if(plot.equalsIgnoreCase("null"))return "";
+            return plot;
+        }catch(Exception ignored){return "";}
+    }
     private void loadBrowseDescription(Stream st,TextView target){
         if(st.descriptionLoaded){
             if(st.description==null||st.description.trim().isEmpty())showBrowseFallback(st,target);
@@ -901,8 +914,8 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }catch(Exception ignored){}
             }else{
-                // Movie descriptions must always come from the online synopsis lookup, never IPTV provider metadata.
-                plot=fetchOnlineMovieSynopsis(st.name);
+                plot=fetchProviderMovieSynopsis(st);
+                if(plot.isEmpty())plot=fetchOnlineMovieSynopsis(st.name);
             }
             final String result=plot;
             st.description=result;st.descriptionLoaded=true;st.descriptionLoading=false;
@@ -944,13 +957,15 @@ public class MainActivity extends AppCompatActivity {
             showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create());
             return;
         }
-        toast("Looking up movie synopsis…");
+        toast("Loading movie description…");
         io.execute(()->{
-            String plot=fetchOnlineMovieSynopsis(movie.name);
+            String plot=fetchProviderMovieSynopsis(movie);
+            if(plot.isEmpty())plot=fetchOnlineMovieSynopsis(movie.name);
             String details=plot.isEmpty()?"Movie description is not available.":plot;
+            final String result=details;
             runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this)
                 .setTitle(movie.name)
-                .setMessage(details)
+                .setMessage(result)
                 .setNegativeButton("CLOSE",null)
                 .setPositiveButton("PLAY",(d,w)->playStream(movie))
                 .create()));
