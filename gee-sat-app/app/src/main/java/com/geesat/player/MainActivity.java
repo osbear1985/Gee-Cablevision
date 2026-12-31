@@ -824,7 +824,7 @@ public class MainActivity extends AppCompatActivity {
             if(program.description!=null&&!program.description.trim().isEmpty()){
                 TextView desc=text(program.description,11,0xffb8c9dc);desc.setMaxLines(3);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);desc.setPadding(4,0,4,3);details.addView(desc,match(-2));
             }
-        }else if("Movies".equals(st.kind)||"Series".equals(st.kind)){
+        }else if("Series".equals(st.kind)){
             TextView description=text(st.description==null||st.description.trim().isEmpty()?"Loading description…":st.description,11,0xffb8c9dc);
             description.setMaxLines(3);description.setEllipsize(android.text.TextUtils.TruncateAt.END);description.setPadding(4,1,4,4);details.addView(description,match(-2));
             loadBrowseDescription(st,description);
