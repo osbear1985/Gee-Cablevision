@@ -78,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean reopenStreamsAfterPlayer=false;
     private boolean browsingScreen=false;
     private boolean browsingSeriesDetail=false;
+    private boolean returnFromTrailer=false;
     private boolean autoResumeLastChannel=false;
     private volatile String lastM3uXmltvUrl="";
 
@@ -637,11 +638,12 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onResume(){
         super.onResume();
         if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
+        if(returnFromTrailer){returnFromTrailer=false;activeBrowseSection="Movies";if(currentPlaylist!=null&&currentStreams!=null){browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}}
         if(browsingScreen&&browsePanel!=null){refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
     }
 
     @Override public void onBackPressed(){
-        if(browsingSeriesDetail){browsingSeriesDetail=false;browsingScreen=true;if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else super.onBackPressed();return;}
+        if(browsingSeriesDetail){browsingSeriesDetail=false;browsingScreen=true;activeBrowseSection="Series";if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else super.onBackPressed();return;}
         if(browsingScreen){
             if("Live TV".equals(activeBrowseSection)){
                 Intent in=new Intent(this,PlayerActivity.class);
@@ -701,6 +703,7 @@ public class MainActivity extends AppCompatActivity {
             sc.setOnScrollChangeListener((View v,int sx,int sy,int ox,int oy)->{if(sy+sc.getHeight()>=list.getHeight()-120&&shown[0]<filtered.size()){int old=shown[0];shown[0]=Math.min(old+100,filtered.size());for(int j=old;j<shown[0];j++)addStreamRow(list,filtered.get(j));count.setText("Showing "+shown[0]+" of "+filtered.size()+" items");}});
         };
         browseRefresh=render;
+        int restoreSection=java.util.Arrays.asList(kinds).indexOf(activeBrowseSection);if(restoreSection>=0)section.setSelection(restoreSection);
         section.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){ready[0]=false;render.run();}});
         category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){if(ready[0])render.run();}});
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int n,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});
@@ -837,6 +840,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private void openYouTubeTrailerSearch(Stream st){
         String query=st.name+" official trailer";
+        activeBrowseSection="Movies";returnFromTrailer=true;
         android.net.Uri uri=android.net.Uri.parse("https://www.youtube.com/results?search_query="+android.net.Uri.encode(query));
         try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}
         catch(Exception e){toast("YouTube is not available on this device.");}
@@ -916,7 +920,7 @@ public class MainActivity extends AppCompatActivity {
             }catch(Exception e){runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create()));}
         });
     }
-    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(MINT);back.setOnClickListener(v->{browsingSeriesDetail=false;if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
+    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(MINT);back.setOnClickListener(v->{browsingSeriesDetail=false;activeBrowseSection="Series";if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
     private void openSeries(Stream series){
         browsingSeriesDetail=true;
         if(series.episodes!=null){
