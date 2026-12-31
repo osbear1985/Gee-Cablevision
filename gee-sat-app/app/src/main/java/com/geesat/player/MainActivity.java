@@ -879,6 +879,13 @@ public class MainActivity extends AppCompatActivity {
         ArrayList<Stream> out=new ArrayList<>();for(Stream st:source)if(!"Series".equals(st.kind))out.add(st);out.addAll(folders.values());return out;
     }
     private void openMovieDetails(Stream movie){
+        EpgProgram liveProgram=currentProgramForStream(movie);
+        if(liveProgram!=null){
+            String time=new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(liveProgram.start))+" – "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(liveProgram.end));
+            String details="NOW / "+time+"\n\n"+liveProgram.title+(liveProgram.description==null||liveProgram.description.trim().isEmpty()?"":"\n\n"+liveProgram.description);
+            showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create());
+            return;
+        }
         if(movie.server==null||movie.server.isEmpty()){playStream(movie);return;}
         toast("Loading movie details…");
         io.execute(()->{
