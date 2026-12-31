@@ -724,7 +724,8 @@ public class MainActivity extends AppCompatActivity {
     }
     private void updateBrowseEpgSummary(){
         if(browseEpgSummary==null)return;
-        if(!"Live TV".equals(activeBrowseSection)){browseEpgSummary.setVisibility(View.GONE);return;}
+        // Keep the current live-channel guide visible while browsing Movies and Series.
+        // XMLTV loading and matching are intentionally unchanged.
         browseEpgSummary.setVisibility(View.VISIBLE);
         String url="";
         if(sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null)url=sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString();
@@ -895,6 +896,16 @@ public class MainActivity extends AppCompatActivity {
         addSeriesBackButton(box,series);
         if(browsePlayerView!=null && browsePlayerView.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)browsePlayerView.getParent()).removeView(browsePlayerView);browsePlayerView=new PlayerView(this);browsePlayerView.setUseController(true);browsePlayerView.setBackgroundColor(Color.BLACK);browsePlayerView.setPlayer(sharedPlayer);box.addView(browsePlayerView,new LinearLayout.LayoutParams(-1,210));
         TextView heading=text(series.name,19,Color.WHITE);heading.setTypeface(null,1);box.addView(heading);
+        String plot=details==null?"":details.optString("plot",details.optString("description",""));
+        String genre=details==null?"":details.optString("genre","");
+        String released=details==null?"":details.optString("releaseDate",details.optString("releasedate",""));
+        String rating=details==null?"":details.optString("rating","");
+        String summary=plot==null?"":plot.trim();
+        if(summary.isEmpty())summary="Description not provided by provider.";
+        if(genre!=null&&!genre.trim().isEmpty())summary+="\n\nGenre: "+genre;
+        if(released!=null&&!released.trim().isEmpty())summary+="\nRelease: "+released;
+        if(rating!=null&&!rating.trim().isEmpty())summary+="\nRating: "+rating;
+        TextView description=text(summary,13,0xffc9d9eb);description.setPadding(4,6,4,10);box.addView(description,match(-2));
         Spinner season=new Spinner(this);season.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,seasons));box.addView(season,match(48));
         ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Runnable render=()->{
