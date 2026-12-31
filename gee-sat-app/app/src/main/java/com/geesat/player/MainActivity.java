@@ -362,7 +362,12 @@ public class MainActivity extends AppCompatActivity {
                 String cat=names.get(o.optString("category_id"));
                 String itemName=o.optString("name",kind+" "+(i+1));
                 String resolvedKind=classifyOnDemandKind(kind,cat,itemName,o.optString("stream_type",""));
-                String resolvedPath=("Movies".equals(resolvedKind)&&"live".equals(path))?"movie":path;
+                if("Series".equals(resolvedKind)&&"live".equals(path)){
+                    String seriesId=o.optString("series_id","");
+                    if(seriesId.isEmpty())resolvedKind=kind;
+                    else id=seriesId;
+                }
+                String resolvedPath=("Movies".equals(resolvedKind)&&"live".equals(path))?"movie":(("Series".equals(resolvedKind)&&"live".equals(path))?"series":path);
                 String url=streamBase+"/"+resolvedPath+"/"+android.net.Uri.encode(pUser())+"/"+android.net.Uri.encode(pPass())+"/"+android.net.Uri.encode(id)+"."+ext;
                 Stream item=new Stream(itemName,url,cat,resolvedKind);
                 item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.streamBase=streamBase;item.user=currentUser;item.pass=currentPass;
