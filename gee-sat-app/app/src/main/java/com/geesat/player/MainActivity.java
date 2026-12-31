@@ -814,7 +814,7 @@ public class MainActivity extends AppCompatActivity {
         row.setBackground(focusBackground(false));
         row.setOnFocusChangeListener((v,focused)->row.setBackground(focusBackground(focused)));
         row.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});
-        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);int posterWidth=live?76:90;int posterHeight=live?94:124;LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(posterWidth,posterHeight);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
+        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);int posterWidth=live?76:100;int posterHeight=live?94:138;LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(posterWidth,posterHeight);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
         EpgProgram program=currentProgramForStream(st);
@@ -890,17 +890,20 @@ public class MainActivity extends AppCompatActivity {
         st.descriptionLoading=true;
         io.execute(()->{
             String plot="";
-            try{
-                if(st.server!=null&&!st.server.isEmpty()){
-                    String action="Series".equals(st.kind)?"get_series_info":"get_vod_info";
-                    String id=st.seriesId!=null&&!st.seriesId.isEmpty()?st.seriesId:st.providerStreamId;
-                    String address=st.server+"/player_api.php?username="+enc(st.user)+"&password="+enc(st.pass)+"&action="+action+"&"+("Series".equals(st.kind)?"series_id":"vod_id")+"="+enc(id);
-                    JSONObject response=new JSONObject(get(address));
-                    JSONObject info=response.optJSONObject("info");if(info==null)info=response;
-                    plot=info.optString("plot",info.optString("description","")).trim();
-                }
-            }catch(Exception ignored){}
-            if(plot.isEmpty()&&!"Series".equals(st.kind))plot=fetchOnlineMovieSynopsis(st.name);
+            if("Series".equals(st.kind)){
+                try{
+                    if(st.server!=null&&!st.server.isEmpty()){
+                        String id=st.seriesId!=null&&!st.seriesId.isEmpty()?st.seriesId:st.providerStreamId;
+                        String address=st.server+"/player_api.php?username="+enc(st.user)+"&password="+enc(st.pass)+"&action=get_series_info&series_id="+enc(id);
+                        JSONObject response=new JSONObject(get(address));
+                        JSONObject info=response.optJSONObject("info");if(info==null)info=response;
+                        plot=info.optString("plot",info.optString("description","")).trim();
+                    }
+                }catch(Exception ignored){}
+            }else{
+                // Movie descriptions must always come from the online synopsis lookup, never IPTV provider metadata.
+                plot=fetchOnlineMovieSynopsis(st.name);
+            }
             final String result=plot;
             st.description=result;st.descriptionLoaded=true;st.descriptionLoading=false;
             runOnUiThread(()->{if(target.getWindowToken()!=null){if(result.isEmpty()&&"Series".equals(st.kind))target.setVisibility(View.GONE);else{target.setText(result.isEmpty()?"Movie description is not available.":result);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);}}});
