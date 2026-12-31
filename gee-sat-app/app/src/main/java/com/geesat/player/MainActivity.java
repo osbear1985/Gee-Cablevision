@@ -80,6 +80,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean browsingSeriesDetail=false;
     private boolean returnFromTrailer=false;
     private static final String PREF_RETURN_TO_MOVIES_AFTER_TRAILER="return_to_movies_after_trailer";
+    private static final String PREF_RETURN_PLAYLIST_NAME="return_to_movies_playlist_name";
     private boolean autoResumeLastChannel=false;
     private volatile String lastM3uXmltvUrl="";
 
@@ -639,7 +640,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onResume(){
         super.onResume();
         if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
-        if(returnFromTrailer||prefs.getBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false)){if(currentPlaylist!=null&&currentStreams!=null){returnFromTrailer=false;activeBrowseSection="Movies";prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).apply();browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}returnFromTrailer=true;}
+        if(returnFromTrailer||prefs.getBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false)){String savedPlaylist=prefs.getString(PREF_RETURN_PLAYLIST_NAME,prefs.getString("last_playlist_name",""));if(currentPlaylist!=null&&currentStreams!=null){returnFromTrailer=false;activeBrowseSection="Movies";prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).remove(PREF_RETURN_PLAYLIST_NAME).apply();browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}if(!savedPlaylist.isEmpty()){for(Playlist playlist:playlists)if(playlist.name.equals(savedPlaylist)){returnFromTrailer=false;activeBrowseSection="Movies";prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).remove(PREF_RETURN_PLAYLIST_NAME).apply();loadPlaylist(playlist);return;}}returnFromTrailer=true;}
         if(browsingScreen&&browsePanel!=null){refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
     }
 
@@ -842,7 +843,7 @@ public class MainActivity extends AppCompatActivity {
     private void openYouTubeTrailerSearch(Stream st){
         String query=st.name+" official trailer";
         activeBrowseSection="Movies";returnFromTrailer=true;
-        prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,true).putString("last_browse_section","Movies").apply();
+        prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,true).putString(PREF_RETURN_PLAYLIST_NAME,currentPlaylist==null?"":currentPlaylist.name).putString("last_browse_section","Movies").apply();
         android.net.Uri uri=android.net.Uri.parse("https://www.youtube.com/results?search_query="+android.net.Uri.encode(query));
         try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}
         catch(Exception e){toast("YouTube is not available on this device.");}
