@@ -814,7 +814,7 @@ public class MainActivity extends AppCompatActivity {
         row.setBackground(focusBackground(false));
         row.setOnFocusChangeListener((v,focused)->row.setBackground(focusBackground(focused)));
         row.setOnClickListener(v->{if("Series".equals(st.kind))openSeries(st);else if("Movies".equals(st.kind))openMovieDetails(st);else playStream(st);});
-        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(76,live?94:104);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
+        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackgroundColor(0xff26364a);int posterWidth=live?76:90;int posterHeight=live?94:124;LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(posterWidth,posterHeight);pp.rightMargin=12;row.addView(poster,pp);loadArtwork(st.artwork,poster,st.kind);
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.CENTER_VERTICAL);row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         TextView item=text(st.name,15,Color.WHITE);item.setPadding(4,5,4,4);details.addView(item,match(-2));
         EpgProgram program=currentProgramForStream(st);
