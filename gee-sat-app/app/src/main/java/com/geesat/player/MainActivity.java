@@ -79,6 +79,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean browsingScreen=false;
     private boolean browsingSeriesDetail=false;
     private boolean returnFromTrailer=false;
+    private static final String PREF_RETURN_TO_MOVIES_AFTER_TRAILER="return_to_movies_after_trailer";
     private boolean autoResumeLastChannel=false;
     private volatile String lastM3uXmltvUrl="";
 
@@ -315,7 +316,7 @@ public class MainActivity extends AppCompatActivity {
     private void loadPlaylist(Playlist p){
         prefs.edit().putString("last_playlist_name",p.name).apply();
         toast("Loading "+p.name+"…");
-        io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->showStreams(p,streams));io.execute(()->loadPlaylistEpgInBackground(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
+        io.execute(()->{try{ArrayList<Stream> streams=p.type.startsWith("Xtream")?loadXtream(p):loadM3u(p);runOnUiThread(()->{if(prefs.getBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false)){activeBrowseSection="Movies";returnFromTrailer=false;prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).apply();}showStreams(p,streams);});io.execute(()->loadPlaylistEpgInBackground(p,streams));}catch(Exception e){runOnUiThread(()->toast("Could not load playlist: "+e.getMessage()));}});
     }
     private ArrayList<Stream> loadXtream(Playlist p)throws Exception{
         lastXtreamLoadError="";currentUser=p.user;currentPass=p.pass;String base=p.server.replaceAll("/+$","");epgServer=base;epgUsername=p.user;epgPassword=p.pass;String auth="username="+enc(p.user)+"&password="+enc(p.pass);String streamBase=resolveXtreamStreamBase(base,auth);ArrayList<Stream> out=new ArrayList<>();
@@ -638,7 +639,7 @@ public class MainActivity extends AppCompatActivity {
     @Override protected void onResume(){
         super.onResume();
         if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
-        if(returnFromTrailer){returnFromTrailer=false;activeBrowseSection="Movies";if(currentPlaylist!=null&&currentStreams!=null){browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}}
+        if(returnFromTrailer||prefs.getBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false)){if(currentPlaylist!=null&&currentStreams!=null){returnFromTrailer=false;activeBrowseSection="Movies";prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).apply();browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}returnFromTrailer=true;}
         if(browsingScreen&&browsePanel!=null){refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
     }
 
@@ -841,6 +842,7 @@ public class MainActivity extends AppCompatActivity {
     private void openYouTubeTrailerSearch(Stream st){
         String query=st.name+" official trailer";
         activeBrowseSection="Movies";returnFromTrailer=true;
+        prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,true).putString("last_browse_section","Movies").apply();
         android.net.Uri uri=android.net.Uri.parse("https://www.youtube.com/results?search_query="+android.net.Uri.encode(query));
         try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}
         catch(Exception e){toast("YouTube is not available on this device.");}
