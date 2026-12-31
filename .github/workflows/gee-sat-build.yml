@@ -2,7 +2,7 @@ name: Build Gee Sat Standalone APK
 on:
   workflow_dispatch:
   push:
-    branches: [ gee-sat-standalone ]
+    branches: [ gee-sat-standalone, gee-sat-build233-vod-guide-favorites ]
     paths:
       - 'gee-sat-app/**'
       - '.github/workflows/gee-sat-build.yml'
