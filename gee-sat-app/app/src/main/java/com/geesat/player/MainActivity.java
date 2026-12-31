@@ -831,9 +831,23 @@ public class MainActivity extends AppCompatActivity {
         row.setOnLongClickListener(v->{showFavoriteAction(st);return true;});row.setOnKeyListener((v,key,event)->{if((key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||key==android.view.KeyEvent.KEYCODE_ENTER)&&event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){showFavoriteAction(st);return true;}return false;});
         list.addView(row);
     }
+    private void showBrowseFallback(Stream st,TextView target){
+        if("Series".equals(st.kind)){target.setVisibility(View.GONE);return;}
+        target.setText("▶  Watch trailer on YouTube");target.setTextColor(0xff83d7ef);target.setTypeface(null,1);target.setVisibility(View.VISIBLE);target.setOnClickListener(v->openYouTubeTrailerSearch(st));
+    }
+    private void openYouTubeTrailerSearch(Stream st){
+        String query=st.name+" official trailer";
+        android.net.Uri uri=android.net.Uri.parse("https://www.youtube.com/results?search_query="+android.net.Uri.encode(query));
+        try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,uri));}
+        catch(Exception e){toast("YouTube is not available on this device.");}
+    }
     private void loadBrowseDescription(Stream st,TextView target){
-        if(st.descriptionLoaded){target.setText(st.description==null||st.description.trim().isEmpty()?"Description not provided by provider.":st.description);return;}
-        if(st.server==null||st.server.isEmpty()){target.setText("Description not provided by playlist.");return;}
+        if(st.descriptionLoaded){
+            if(st.description==null||st.description.trim().isEmpty())showBrowseFallback(st,target);
+            else{target.setText(st.description);target.setVisibility(View.VISIBLE);}
+            return;
+        }
+        if(st.server==null||st.server.isEmpty()){showBrowseFallback(st,target);return;}
         if(st.descriptionLoading)return;
         st.descriptionLoading=true;
         io.execute(()->{
@@ -848,7 +862,7 @@ public class MainActivity extends AppCompatActivity {
             }catch(Exception ignored){}
             final String result=plot;
             st.description=result;st.descriptionLoaded=true;st.descriptionLoading=false;
-            runOnUiThread(()->{if(target.getWindowToken()!=null)target.setText(result.isEmpty()?"Description not provided by provider.":result);});
+            runOnUiThread(()->{if(target.getWindowToken()!=null){if(result.isEmpty())showBrowseFallback(st,target);else{target.setText(result);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);}}});
         });
     }
     private void loadArtwork(String address,ImageView view,String kind){
