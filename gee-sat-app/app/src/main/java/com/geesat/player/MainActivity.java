@@ -838,7 +838,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showBrowseFallback(Stream st,TextView target){
         if("Series".equals(st.kind)){target.setVisibility(View.GONE);return;}
-        target.setText("Looking up movie synopsis…");target.setTextColor(0xffc9d9eb);target.setTypeface(null,0);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);
+        target.setText(st.descriptionLoaded?"Movie description is not available.":"Looking up movie synopsis…");target.setTextColor(0xffc9d9eb);target.setTypeface(null,0);target.setVisibility(View.VISIBLE);target.setOnClickListener(null);
         if(!st.descriptionLoading&&!st.descriptionLoaded){
             st.descriptionLoading=true;
             io.execute(()->{
