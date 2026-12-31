@@ -382,10 +382,9 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     private String classifyOnDemandKind(String sourceKind,String category,String title,String streamType){
-        String metadata=((category==null?"":category)+" "+(title==null?"":title)+" "+(streamType==null?"":streamType)).toLowerCase(Locale.ROOT);
-        String type=streamType==null?"":streamType.trim().toLowerCase(Locale.ROOT);
-        if(type.equals("series")||type.equals("tv_series")||containsContentWord(metadata,"series","tv show","tv shows","boxset","box set"))return "Series";
-        if(type.equals("movie")||type.equals("vod")||type.equals("film")||containsContentWord(metadata,"movie","movies","vod","film","films","cinema","on demand","on-demand"))return "Movies";
+        // Trust the Xtream API section that supplied the item. Providers often use
+        // category names such as "Premium Movies" or "Series" for LIVE channels.
+        // Only get_vod_streams belongs in Movies and only get_series belongs in Series.
         return sourceKind;
     }
     private boolean containsContentWord(String value,String... words){
