@@ -904,7 +904,7 @@ public class MainActivity extends AppCompatActivity {
                 String genre=info.optString("genre","");String released=info.optString("releasedate",info.optString("releaseDate",""));
                 String rating=info.optString("rating","");String duration=info.optString("duration","");String director=info.optString("director","");
                 String details=plot+(genre.isEmpty()?"":"\n\nGenre: "+genre)+(released.isEmpty()?"":"\nRelease: "+released)+(duration.isEmpty()?"":"\nRuntime: "+duration)+(rating.isEmpty()?"":"\nRating: "+rating)+(director.isEmpty()?"":"\nDirector: "+director);
-                runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create()));
+                runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage(details).setNegativeButton("CLOSE",null).setNeutralButton(prefs.getStringSet("favorites",new java.util.HashSet<>()).contains(movie.url)?"REMOVE FROM FAVORITES":"ADD TO FAVORITES",(d,w)->toggleBrowseFavorite(movie)).setPositiveButton("PLAY",(d,w)->playStream(movie)).create()));
             }catch(Exception e){runOnUiThread(()->showTranslucentDialog(new AlertDialog.Builder(this).setTitle(movie.name).setMessage("Movie details are not available from this provider.").setNegativeButton("CLOSE",null).setPositiveButton("PLAY",(d,w)->playStream(movie)).create()));}
         });
     }
