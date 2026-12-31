@@ -352,13 +352,40 @@ public class MainActivity extends AppCompatActivity {
         // Fetch the actual stream list independently so a category error cannot hide working content.
         try{
             JSONArray a=new JSONArray(get(base+"/player_api.php?"+auth+"&action="+listAction));
-            for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String id=o.optString(path.equals("series")?"series_id":"stream_id");if(id.isEmpty())continue;String art=o.optString(path.equals("series")?"cover":"stream_icon");String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";String url=streamBase+"/"+path+"/"+android.net.Uri.encode(pUser())+"/"+android.net.Uri.encode(pPass())+"/"+android.net.Uri.encode(id)+"."+ext;String cat=names.get(o.optString("category_id"));Stream item=new Stream(o.optString("name",kind+" "+(i+1)),url,cat,kind);item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.streamBase=streamBase;item.user=currentUser;item.pass=currentPass;if(kind.equals("Series"))item.seriesId=id;out.add(item);}
+            for(int i=0;i<a.length();i++){
+                JSONObject o=a.getJSONObject(i);
+                String id=o.optString(path.equals("series")?"series_id":"stream_id");
+                if(id.isEmpty())continue;
+                String art=o.optString(path.equals("series")?"cover":"stream_icon");
+                String ext=o.optString("container_extension",path.equals("live")?"ts":"mp4");
+                if(ext.isEmpty())ext=path.equals("live")?"ts":"mp4";
+                String cat=names.get(o.optString("category_id"));
+                String itemName=o.optString("name",kind+" "+(i+1));
+                String resolvedKind=classifyOnDemandKind(kind,cat,itemName,o.optString("stream_type",""));
+                String resolvedPath=("Movies".equals(resolvedKind)&&"live".equals(path))?"movie":path;
+                String url=streamBase+"/"+resolvedPath+"/"+android.net.Uri.encode(pUser())+"/"+android.net.Uri.encode(pPass())+"/"+android.net.Uri.encode(id)+"."+ext;
+                Stream item=new Stream(itemName,url,cat,resolvedKind);
+                item.artwork=art;item.epgId=o.optString("epg_channel_id");item.providerStreamId=id;item.server=base;item.streamBase=streamBase;item.user=currentUser;item.pass=currentPass;
+                if("Series".equals(resolvedKind))item.seriesId=id;
+                out.add(item);
+            }
         }catch(Exception e){
             android.net.Uri apiUri=android.net.Uri.parse(base+"/player_api.php");
             String safeApi=apiUri.getScheme()+"://"+apiUri.getHost()+(apiUri.getPort()<0?"":":"+apiUri.getPort())+apiUri.getPath();
             String sectionError=kind+": "+e.getMessage()+" ["+safeApi+"?action="+listAction+"]";
             lastXtreamLoadError=lastXtreamLoadError.isEmpty()?sectionError:lastXtreamLoadError+" | "+sectionError;
         }
+    }
+    private String classifyOnDemandKind(String sourceKind,String category,String title,String streamType){
+        String metadata=((category==null?"":category)+" "+(title==null?"":title)+" "+(streamType==null?"":streamType)).toLowerCase(Locale.ROOT);
+        String type=streamType==null?"":streamType.trim().toLowerCase(Locale.ROOT);
+        if(type.equals("series")||type.equals("tv_series")||containsContentWord(metadata,"series","tv show","tv shows","boxset","box set"))return "Series";
+        if(type.equals("movie")||type.equals("vod")||type.equals("film")||containsContentWord(metadata,"movie","movies","vod","film","films","cinema","on demand","on-demand"))return "Movies";
+        return sourceKind;
+    }
+    private boolean containsContentWord(String value,String... words){
+        for(String word:words)if(value.contains(word))return true;
+        return false;
     }
     private String currentUser,currentPass;
     private String pUser(){return currentUser==null?"":currentUser;}
