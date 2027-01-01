@@ -468,12 +468,12 @@ public class PlayerActivity extends AppCompatActivity {
         liveInfoText.setTextColor(Color.WHITE);liveInfoText.setTextSize(15f);
         liveInfoText.setPadding(dp(22),dp(14),dp(22),dp(14));
         liveInfoText.setMaxLines(5);liveInfoText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xD9000000,0xE6000000}));
+        if(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1)liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xB8AEB6BE,0xC9AEB6BE}));else liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xD9000000,0xE6000000}));
         liveInfoText.setClickable(false);liveInfoText.setFocusable(false);liveInfoText.setAlpha(0f);
         android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(-1,dp(154),Gravity.BOTTOM);
         stage.addView(liveInfoText,lp);
         liveInfoText.bringToFront();
-        playbackClockText=new TextView(this);playbackClockText.setTextColor(Color.WHITE);playbackClockText.setTextSize(18);playbackClockText.setTypeface(null,1);playbackClockText.setPadding(dp(12),dp(8),dp(18),dp(8));playbackClockText.setBackgroundColor(0x66000000);
+        playbackClockText=new TextView(this);playbackClockText.setTextColor(Color.WHITE);playbackClockText.setTextSize(18);playbackClockText.setTypeface(null,1);playbackClockText.setPadding(dp(12),dp(8),dp(18),dp(8));playbackClockText.setBackgroundColor(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1?0x99AEB6BE:0x66000000);
         android.widget.FrameLayout.LayoutParams clockLp=new android.widget.FrameLayout.LayoutParams(-2,dp(42),Gravity.TOP|Gravity.RIGHT);stage.addView(playbackClockText,clockLp);playbackClockText.setAlpha(0f);playbackClockText.bringToFront();updatePlaybackClock();
     }
     private void updatePlaybackClock(){if(playbackClockText==null)return;playbackClockText.setText(new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date()));playbackClockText.postDelayed(()->updatePlaybackClock(),30000);}
