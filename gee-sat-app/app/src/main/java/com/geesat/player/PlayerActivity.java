@@ -333,6 +333,12 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(10,8,10,8);return t;}
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
 
+    @Override public void onBackPressed(){
+        boolean phoneMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0;
+        if(phoneMode&&screen!=0){screen=0;showScreen();return;}
+        super.onBackPressed();
+    }
+
     private void showScreen(){
         android.widget.FrameLayout stage=new android.widget.FrameLayout(this);
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");if(screen==2&&getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0)backdrop.setVisibility(View.GONE);stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -386,6 +392,7 @@ public class PlayerActivity extends AppCompatActivity {
             buildCategories();
             LinearLayout phoneMenu=new LinearLayout(this);phoneMenu.setOrientation(LinearLayout.HORIZONTAL);phoneMenu.setGravity(Gravity.CENTER_VERTICAL);phoneMenu.setPadding(dp(6),dp(5),dp(6),dp(5));phoneMenu.setBackgroundColor(0xDD102036);
             root.addView(phoneMenu,new LinearLayout.LayoutParams(-1,dp(58)));
+            Button fullScreen=quickButton("FULL SCREEN");phoneMenu.addView(fullScreen,new LinearLayout.LayoutParams(0,-1,1));fullScreen.setOnClickListener(v->{screen=0;showScreen();});
             Button guide=quickButton("TV GUIDE");phoneMenu.addView(guide,new LinearLayout.LayoutParams(0,-1,1));guide.setOnClickListener(v->{screen=1;showScreen();});
             Button search=quickButton("SEARCH");phoneMenu.addView(search,new LinearLayout.LayoutParams(0,-1,1));search.setOnClickListener(v->{MainActivity.returnSection="Live TV";finish();});
             Button update=quickButton("UPDATE");phoneMenu.addView(update,new LinearLayout.LayoutParams(0,-1,1));update.setOnClickListener(v->requestPlaylistRefresh());
@@ -414,7 +421,12 @@ public class PlayerActivity extends AppCompatActivity {
             Button settings=quickButton("SETTINGS");tools.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
         }else{
             LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(210),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);if(selectedCategoryView!=null)selectedCategoryView.post(()->selectedCategoryView.requestFocus());
-            LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);Button back=quickButton("MENU");back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(130),48));root.addView(actions,new LinearLayout.LayoutParams(-1,48));
+            LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
+            if(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0){
+                Button fullScreen=quickButton("BACK TO FULL SCREEN");fullScreen.setOnClickListener(v->{screen=0;showScreen();});actions.addView(fullScreen,new LinearLayout.LayoutParams(0,48,1));
+                Button menuButton=quickButton("MENU");menuButton.setOnClickListener(v->{screen=2;showScreen();});actions.addView(menuButton,new LinearLayout.LayoutParams(dp(100),48));
+            }else{Button back=quickButton("MENU");back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(130),48));}
+            root.addView(actions,new LinearLayout.LayoutParams(-1,48));
         }
     }
 
