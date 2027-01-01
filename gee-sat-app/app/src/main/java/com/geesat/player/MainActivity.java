@@ -833,7 +833,7 @@ public class MainActivity extends AppCompatActivity {
         }
         item.setFocusable(false);poster.setFocusable(false);
         item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
-        row.setOnLongClickListener(v->{showFavoriteAction(st);return true;});row.setOnKeyListener((v,key,event)->{if((key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||key==android.view.KeyEvent.KEYCODE_ENTER)&&event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){showFavoriteAction(st);return true;}return false;});
+        row.setOnLongClickListener(v->{if(prefs.getInt("device_mode",0)==1)showFavoriteAction(st);return true;});final boolean[] favoriteLongPressHandled={false};row.setOnKeyListener((v,key,event)->{if(prefs.getInt("device_mode",0)!=1||(key!=android.view.KeyEvent.KEYCODE_DPAD_CENTER&&key!=android.view.KeyEvent.KEYCODE_ENTER))return false;if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){if(!favoriteLongPressHandled[0]){favoriteLongPressHandled[0]=true;showFavoriteAction(st);}return true;}if(event.getAction()==android.view.KeyEvent.ACTION_UP){favoriteLongPressHandled[0]=false;}return favoriteLongPressHandled[0];});
         list.addView(row);
     }
     private void showBrowseFallback(Stream st,TextView target){
@@ -1009,15 +1009,15 @@ public class MainActivity extends AppCompatActivity {
         if(rating!=null&&!rating.trim().isEmpty())summary+="\nRating: "+rating;
         TextView description=text(summary,13,0xffc9d9eb);description.setPadding(4,6,4,10);box.addView(description,match(-2));
         Spinner season=new Spinner(this);season.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,seasons));box.addView(season,match(48));
-        ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setFocusable(false);scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);rows.setFocusable(false);scroll.addView(rows,new ScrollView.LayoutParams(-1,-2));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Runnable render=()->{
             rows.removeAllViews();String key=(String)season.getSelectedItem();JSONArray list=episodes.optJSONArray(key);if(list==null)return;
             for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=(series.streamBase==null||series.streamBase.isEmpty()?series.server:series.streamBase)+"/series/"+android.net.Uri.encode(series.user)+"/"+android.net.Uri.encode(series.pass)+"/"+android.net.Uri.encode(id)+"."+ext;
-                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->item.setBackground(focusBackground(focused)));rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
+                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->{item.setBackground(focusBackground(focused));if(focused){int top=item.getTop(),bottom=item.getBottom();if(top<scroll.getScrollY())scroll.smoothScrollTo(0,top);else if(bottom>scroll.getScrollY()+scroll.getHeight())scroll.smoothScrollTo(0,bottom-scroll.getHeight());}});rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
             }
         };
         season.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){render.run();}});
-        render.run();browsingScreen=true;setContentView(box);
+        render.run();browsingScreen=true;setContentView(box);scroll.post(()->{if(rows.getChildCount()>0){View first=rows.getChildAt(0);first.setFocusable(true);first.requestFocus();}});
     }
     private String safeEncode(String s){try{return enc(s);}catch(Exception e){return s;}}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
