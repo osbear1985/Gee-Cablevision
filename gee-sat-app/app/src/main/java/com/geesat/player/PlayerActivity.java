@@ -333,12 +333,6 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(10,8,10,8);return t;}
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
 
-    @Override public void onBackPressed(){
-        boolean phoneMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0;
-        if(phoneMode&&screen!=0){screen=0;showScreen();return;}
-        super.onBackPressed();
-    }
-
     private void showScreen(){
         android.widget.FrameLayout stage=new android.widget.FrameLayout(this);
         ImageView backdrop=new ImageView(this);backdrop.setImageResource(R.drawable.playlist_theater);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);backdrop.setContentDescription("Gee Sat home theater background");if(screen==2&&getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0)backdrop.setVisibility(View.GONE);stage.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -682,6 +676,8 @@ public class PlayerActivity extends AppCompatActivity {
     private String currentTitle(){return titles!=null&&selectedChannel<titles.size()?titles.get(selectedChannel):"Live TV";}
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){
+        boolean phoneMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0;
+        if(phoneMode&&screen!=0){screen=0;showScreen();return;}
         String kind=getIntent().getStringExtra("kind");
         if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;screen=2;showScreen();return;}
         if(kind!=null&&!"Live TV".equals(kind)){finish();return;}
