@@ -527,13 +527,13 @@ public class PlayerActivity extends AppCompatActivity {
         int selected=0;
         for(int i=1;i<overrides.size();i++)if(overrides.get(i)!=null&&player.getTrackSelectionParameters().overrides.containsValue(overrides.get(i))){selected=i;break;}
         final int initial=selected;
-        new AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setSingleChoiceItems(labels.toArray(new String[0]),initial,(dialog,which)->{
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setSingleChoiceItems(labels.toArray(new String[0]),initial,(dialog,which)->{
             androidx.media3.common.TrackSelectionParameters.Builder builder=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
             if(overrides.get(which)!=null)builder.addOverride(overrides.get(which));
             player.setTrackSelectionParameters(builder.build());dialog.dismiss();toast("Audio: "+labels.get(which));
         }).setNegativeButton("CLOSE",null).show();
     }
-    private void showTranslucentAudioMessage(String message){new AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setMessage(message).setPositiveButton("OK",null).show();}
+    private void showTranslucentAudioMessage(String message){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setMessage(message).setPositiveButton("OK",null).show();}
     private void cycleAspectRatio(){
         aspectMode=(aspectMode+1)%aspectNames.length;
         View content=playerView.findViewById(androidx.media3.ui.R.id.exo_content_frame);
