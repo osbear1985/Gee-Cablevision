@@ -372,6 +372,8 @@ public class PlayerActivity extends AppCompatActivity {
                 if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
+            ImageButton audioButton=new ImageButton(this);audioButton.setImageResource(android.R.drawable.ic_lock_silent_mode_off);audioButton.setColorFilter(Color.WHITE);audioButton.setBackgroundColor(0x66000000);audioButton.setAlpha(0.88f);audioButton.setContentDescription("Audio language and track selection");android.widget.FrameLayout.LayoutParams audioParams=new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);audioParams.setMargins(dp(18),dp(18),0,0);videoStage.addView(audioButton,audioParams);audioButton.setOnClickListener(v->showAudioTrackPicker());
+            playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);audioButton.setVisibility(controlVisibility);}));
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
             buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
@@ -468,12 +470,12 @@ public class PlayerActivity extends AppCompatActivity {
         liveInfoText.setTextColor(Color.WHITE);liveInfoText.setTextSize(15f);
         liveInfoText.setPadding(dp(22),dp(14),dp(22),dp(14));
         liveInfoText.setMaxLines(5);liveInfoText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        if(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1)liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xB8AEB6BE,0xC9AEB6BE}));else liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xD9000000,0xE6000000}));
+        if(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1)liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x88000000,0xAA000000}));else liveInfoText.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xD9000000,0xE6000000}));
         liveInfoText.setClickable(false);liveInfoText.setFocusable(false);liveInfoText.setAlpha(0f);
         android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(-1,dp(154),Gravity.BOTTOM);
         stage.addView(liveInfoText,lp);
         liveInfoText.bringToFront();
-        playbackClockText=new TextView(this);playbackClockText.setTextColor(Color.WHITE);playbackClockText.setTextSize(18);playbackClockText.setTypeface(null,1);playbackClockText.setPadding(dp(12),dp(8),dp(18),dp(8));playbackClockText.setBackgroundColor(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1?0x99AEB6BE:0x66000000);
+        playbackClockText=new TextView(this);playbackClockText.setTextColor(Color.WHITE);playbackClockText.setTextSize(18);playbackClockText.setTypeface(null,1);playbackClockText.setPadding(dp(12),dp(8),dp(18),dp(8));playbackClockText.setBackgroundColor(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1?0x88000000:0x66000000);
         android.widget.FrameLayout.LayoutParams clockLp=new android.widget.FrameLayout.LayoutParams(-2,dp(42),Gravity.TOP|Gravity.RIGHT);stage.addView(playbackClockText,clockLp);playbackClockText.setAlpha(0f);playbackClockText.bringToFront();updatePlaybackClock();
     }
     private void updatePlaybackClock(){if(playbackClockText==null)return;playbackClockText.setText(new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date()));playbackClockText.postDelayed(()->updatePlaybackClock(),30000);}
@@ -505,6 +507,33 @@ public class PlayerActivity extends AppCompatActivity {
         liveInfoHandler.postDelayed(hideLiveInfo,6000);
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private void showAudioTrackPicker(){
+        androidx.media3.common.Tracks tracks=player.getCurrentTracks();
+        ArrayList<String> labels=new ArrayList<>();ArrayList<androidx.media3.common.TrackSelectionOverride> overrides=new ArrayList<>();
+        labels.add("AUTO / DEFAULT");overrides.add(null);
+        for(androidx.media3.common.Tracks.Group group:tracks.getGroups()){
+            if(group.getType()!=androidx.media3.common.C.TRACK_TYPE_AUDIO)continue;
+            androidx.media3.common.TrackGroup mediaGroup=group.getMediaTrackGroup();
+            for(int i=0;i<group.length;i++){
+                androidx.media3.common.Format format=group.getTrackFormat(i);
+                String language=format.language==null||format.language.isEmpty()||format.language.equals("und")?"Unknown language":new java.util.Locale(format.language).getDisplayLanguage();
+                String label=language;
+                if(format.label!=null&&!format.label.trim().isEmpty()&&!format.label.equalsIgnoreCase(language))label+=" — "+format.label;
+                if(format.channelCount>0)label+=" ("+format.channelCount+" ch)";
+                labels.add(label);overrides.add(new androidx.media3.common.TrackSelectionOverride(mediaGroup,i));
+            }
+        }
+        if(labels.size()==1){showTranslucentAudioMessage("No alternate audio tracks are available for this stream.");return;}
+        int selected=0;
+        for(int i=1;i<overrides.size();i++)if(overrides.get(i)!=null&&player.getTrackSelectionParameters().overrides.containsValue(overrides.get(i))){selected=i;break;}
+        final int initial=selected;
+        new AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setSingleChoiceItems(labels.toArray(new String[0]),initial,(dialog,which)->{
+            androidx.media3.common.TrackSelectionParameters.Builder builder=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
+            if(overrides.get(which)!=null)builder.addOverride(overrides.get(which));
+            player.setTrackSelectionParameters(builder.build());dialog.dismiss();toast("Audio: "+labels.get(which));
+        }).setNegativeButton("CLOSE",null).show();
+    }
+    private void showTranslucentAudioMessage(String message){new AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setMessage(message).setPositiveButton("OK",null).show();}
     private void cycleAspectRatio(){
         aspectMode=(aspectMode+1)%aspectNames.length;
         View content=playerView.findViewById(androidx.media3.ui.R.id.exo_content_frame);
