@@ -1025,7 +1025,6 @@ public class MainActivity extends AppCompatActivity {
         try{if(sharedCastPlayer!=null){sharedCastPlayer.pause();sharedCastPlayer.stop();}}catch(Exception ignored){}
         try{if(sharedPlayer!=null){sharedPlayer.pause();sharedPlayer.stop();}}catch(Exception ignored){}
     }
-    @Override public void onUserLeaveHint(){stopAllPlayback();super.onUserLeaveHint();}
     @Override protected void onStop(){if(isFinishing())stopAllPlayback();super.onStop();}
     @Override protected void onDestroy(){if(isFinishing())stopAllPlayback();io.shutdownNow();super.onDestroy();}
 }
