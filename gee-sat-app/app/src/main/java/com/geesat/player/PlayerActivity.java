@@ -374,6 +374,7 @@ public class PlayerActivity extends AppCompatActivity {
             }));
             ImageButton audioButton=new ImageButton(this);audioButton.setImageResource(android.R.drawable.ic_lock_silent_mode_off);audioButton.setColorFilter(Color.WHITE);audioButton.setBackgroundColor(0x66000000);audioButton.setAlpha(0.88f);audioButton.setContentDescription("Audio language and track selection");android.widget.FrameLayout.LayoutParams audioParams=new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);audioParams.setMargins(dp(18),dp(18),0,0);videoStage.addView(audioButton,audioParams);audioButton.setOnClickListener(v->showAudioTrackPicker());
             playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);audioButton.setVisibility(controlVisibility);}));
+            if(!phoneMode){View playbackSettings=playerView.findViewById(androidx.media3.ui.R.id.exo_settings);if(playbackSettings!=null){playbackSettings.setFocusable(true);playbackSettings.setFocusableInTouchMode(true);playbackSettings.setContentDescription("Playback settings");playbackSettings.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);}}
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
             buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
@@ -409,18 +410,21 @@ public class PlayerActivity extends AppCompatActivity {
             Button clear=quickButton("CLEAR");topMenu.addView(clear,new LinearLayout.LayoutParams(dp(100),-1));clear.setOnClickListener(v->{prefs.edit().remove("channel_history").apply();screen=2;showScreen();});
             View separator=new View(this);separator.setBackgroundColor(0x8876bfff);LinearLayout.LayoutParams sep=new LinearLayout.LayoutParams(-1,dp(2));sep.topMargin=dp(10);sep.bottomMargin=dp(12);menu.addView(separator,sep);
             LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);menu.addView(tools,new LinearLayout.LayoutParams(-1,dp(54)));
-            Button search=quickButton("SEARCH");tools.addView(search,new LinearLayout.LayoutParams(0,-1,1));search.setOnClickListener(v->{MainActivity.returnSection="Live TV";finish();});
-            Button updatePlaylists=quickButton("UPDATE CHANNELS / PLAYLISTS");tools.addView(updatePlaylists,new LinearLayout.LayoutParams(0,-1,1));updatePlaylists.setOnClickListener(v->requestPlaylistRefresh());
-            Button updateGuide=quickButton("UPDATE TV GUIDE");tools.addView(updateGuide,new LinearLayout.LayoutParams(0,-1,1));updateGuide.setOnClickListener(v->refreshTvGuide());
-            Button settings=quickButton("SETTINGS");tools.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
+            Button search=quickButton("SEARCH\\nFIND CHANNELS");search.setTextSize(10);tools.addView(search,new LinearLayout.LayoutParams(0,-1,1));search.setOnClickListener(v->{MainActivity.returnSection="Live TV";finish();});
+             Button updatePlaylists=quickButton("UPDATE CHANNELS\\nRELOAD PLAYLISTS");updatePlaylists.setTextSize(10);tools.addView(updatePlaylists,new LinearLayout.LayoutParams(0,-1,1));updatePlaylists.setOnClickListener(v->requestPlaylistRefresh());
+             Button updateGuide=quickButton("UPDATE TV GUIDE\\nREFRESH PROGRAMS");updateGuide.setTextSize(10);tools.addView(updateGuide,new LinearLayout.LayoutParams(0,-1,1));updateGuide.setOnClickListener(v->refreshTvGuide());
+             Button settings=quickButton("SETTINGS\\nAPP OPTIONS");settings.setTextSize(10);tools.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(v->openSettingsMenu());
         }else{
             LinearLayout guideArea=new LinearLayout(this);guideArea.setOrientation(LinearLayout.HORIZONTAL);root.addView(guideArea,new LinearLayout.LayoutParams(-1,0,1));categoryRail=new LinearLayout(this);categoryRail.setOrientation(LinearLayout.VERTICAL);categoryRail.setBackgroundColor(0x99507090);ScrollView categoryScroll=new ScrollView(this);categoryScroll.addView(categoryRail);guideArea.addView(categoryScroll,new LinearLayout.LayoutParams(dp(210),-1));LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);guideArea.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));buildCategories();buildTimeline(timeline);if(selectedCategoryView!=null)selectedCategoryView.post(()->selectedCategoryView.requestFocus());
             LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
             if(getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0){
                 Button fullScreen=quickButton("BACK TO FULL SCREEN");fullScreen.setOnClickListener(v->{screen=0;showScreen();});actions.addView(fullScreen,new LinearLayout.LayoutParams(0,48,1));
                 Button menuButton=quickButton("MENU");menuButton.setOnClickListener(v->{screen=2;showScreen();});actions.addView(menuButton,new LinearLayout.LayoutParams(dp(100),48));
-            }else{Button back=quickButton("MENU");back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(130),48));}
-            root.addView(actions,new LinearLayout.LayoutParams(-1,48));
+            }else{
+                Button back=quickButton("MENU");back.setText("MENU\\nBACK TO MENU");back.setTextSize(11);back.setOnClickListener(v->{screen=2;showScreen();});actions.addView(back,new LinearLayout.LayoutParams(dp(150),dp(58)));
+                Button guideSettings=quickButton("SETTINGS\\nOPEN SETTINGS");guideSettings.setTextSize(11);guideSettings.setOnClickListener(v->openSettingsMenu());actions.addView(guideSettings,new LinearLayout.LayoutParams(dp(180),dp(58)));
+            }
+            root.addView(actions,new LinearLayout.LayoutParams(-1,dp(58)));
         }
     }
 
@@ -616,10 +620,13 @@ public class PlayerActivity extends AppCompatActivity {
         java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();if(groups!=null)unique.addAll(groups);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         LinearLayout bulk=new LinearLayout(this);bulk.setOrientation(LinearLayout.HORIZONTAL);ArrayList<CheckBox> controls=new ArrayList<>();
-        Button all=new Button(this);all.setText("SELECT ALL");styleGuideAction(all);Button none=new Button(this);none.setText("UNSELECT ALL");styleGuideAction(none);
-        bulk.addView(all,new LinearLayout.LayoutParams(0,48,1));bulk.addView(none,new LinearLayout.LayoutParams(0,48,1));box.addView(bulk);
+        boolean tvMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1;
+         if(tvMode){TextView help=label("Choose the categories you want visible in the TV guide.",13,0xffd4e2f2);help.setPadding(10,6,10,10);box.addView(help);}
+         Button all=new Button(this);all.setText(tvMode?"SELECT ALL\\nCATEGORIES":"SELECT ALL");styleGuideAction(all);Button none=new Button(this);none.setText(tvMode?"UNSELECT ALL\\nCATEGORIES":"UNSELECT ALL");styleGuideAction(none);all.setTextSize(tvMode?12:14);none.setTextSize(tvMode?12:14);
+         bulk.addView(all,new LinearLayout.LayoutParams(0,tvMode?dp(62):48,1));bulk.addView(none,new LinearLayout.LayoutParams(0,tvMode?dp(62):48,1));box.addView(bulk);
         ScrollView sc=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);sc.addView(items);box.addView(sc,new LinearLayout.LayoutParams(-1,480));
-        CheckBox allChannels=new CheckBox(this);allChannels.setText("ALL CHANNELS");allChannels.setTextColor(Color.WHITE);allChannels.setChecked(prefs.getBoolean("show_all_channels",true));items.addView(allChannels);allChannels.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean("show_all_channels",checked).apply());
+        CheckBox allChannels=new CheckBox(this);allChannels.setText(tvMode?"ALL CHANNELS — show every channel":"ALL CHANNELS");allChannels.setTextColor(Color.WHITE);allChannels.setChecked(prefs.getBoolean("show_all_channels",true));items.addView(allChannels);allChannels.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean("show_all_channels",checked).apply());
+         if(tvMode){TextView allHint=label("Turn this on to include the All Channels category in the guide.",12,0xffb9c9dc);allHint.setPadding(dp(34),0,dp(8),dp(8));items.addView(allHint);}
         for(String g:unique){CheckBox cb=new CheckBox(this);cb.setText(g);cb.setTextColor(Color.WHITE);cb.setChecked(isEnabled(g));controls.add(cb);items.addView(cb);cb.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(g,checked).apply());}
         all.setOnClickListener(v->{for(CheckBox cb:controls)cb.setChecked(true);});none.setOnClickListener(v->{for(CheckBox cb:controls)cb.setChecked(false);});
         showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("Show or hide categories").setView(box).setPositiveButton("Done",(d,w)->{selectedCategory=null;showScreen();}).create());
