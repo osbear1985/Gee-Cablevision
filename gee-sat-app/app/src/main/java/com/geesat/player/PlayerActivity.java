@@ -705,9 +705,9 @@ public class PlayerActivity extends AppCompatActivity {
         if(phoneMode&&screen!=0){screen=0;showScreen();return;}
         String kind=getIntent().getStringExtra("kind");
         if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;screen=2;showScreen();return;}
-        if(kind!=null&&!"Live TV".equals(kind)){finish();return;}
+        if(kind!=null&&!"Live TV".equals(kind)){favoritesPrefs.edit().putBoolean("return_from_player",true).apply();finish();return;}
         boolean tvMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==1;
-        if(tvMode&&(screen==1||screen==2)){finish();return;}
+        if(tvMode&&(screen==1||screen==2)){favoritesPrefs.edit().putBoolean("return_from_player",true).apply();finish();return;}
         if(screen==0){screen=1;showScreen();return;}
         if(screen==1){screen=2;showScreen();return;}
         if(fromBrowse){finish();return;}
