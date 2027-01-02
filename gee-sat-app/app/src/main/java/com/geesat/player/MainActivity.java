@@ -659,7 +659,7 @@ public class MainActivity extends AppCompatActivity {
             if("Live TV".equals(activeBrowseSection)){
                 Intent in=new Intent(this,PlayerActivity.class);
                 in.putExtra("keep_existing",true);
-                if(prefs.getInt("device_mode",0)!=1)in.putExtra("open_guide",true);
+                // Mobile Back from browsing opens full-screen playback; TV mode is unchanged.
                 in.putExtra("kind","Live TV");
                 in.putExtra("url",sharedPlayer!=null&&sharedPlayer.getCurrentMediaItem()!=null&&sharedPlayer.getCurrentMediaItem().localConfiguration!=null?sharedPlayer.getCurrentMediaItem().localConfiguration.uri.toString():"");
                 reopenStreamsAfterPlayer=true;
@@ -878,7 +878,7 @@ public class MainActivity extends AppCompatActivity {
         }
         item.setFocusable(false);poster.setFocusable(false);
         item.setOnClickListener(v->row.performClick());poster.setOnClickListener(v->row.performClick());
-        row.setOnLongClickListener(v->{if(prefs.getInt("device_mode",0)==1)showFavoriteAction(st);return true;});final boolean[] favoriteLongPressHandled={false};row.setOnKeyListener((v,key,event)->{if(prefs.getInt("device_mode",0)!=1||(key!=android.view.KeyEvent.KEYCODE_DPAD_CENTER&&key!=android.view.KeyEvent.KEYCODE_ENTER))return false;if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){if(!favoriteLongPressHandled[0]){favoriteLongPressHandled[0]=true;showFavoriteAction(st);}return true;}if(event.getAction()==android.view.KeyEvent.ACTION_UP){favoriteLongPressHandled[0]=false;}return favoriteLongPressHandled[0];});
+        row.setOnLongClickListener(v->{int mode=prefs.getInt("device_mode",0);if(mode==1){showFavoriteAction(st);return true;}if(mode==0&&live){showFavoriteAction(st);return true;}return false;});final boolean[] favoriteLongPressHandled={false};row.setOnKeyListener((v,key,event)->{if(prefs.getInt("device_mode",0)!=1||(key!=android.view.KeyEvent.KEYCODE_DPAD_CENTER&&key!=android.view.KeyEvent.KEYCODE_ENTER))return false;if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&event.getRepeatCount()>0){if(!favoriteLongPressHandled[0]){favoriteLongPressHandled[0]=true;showFavoriteAction(st);}return true;}if(event.getAction()==android.view.KeyEvent.ACTION_UP){favoriteLongPressHandled[0]=false;}return favoriteLongPressHandled[0];});
         list.addView(row);
     }
     private void showBrowseFallback(Stream st,TextView target){

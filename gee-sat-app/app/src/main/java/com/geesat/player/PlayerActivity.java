@@ -702,7 +702,12 @@ public class PlayerActivity extends AppCompatActivity {
     private String time(long t){return new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(t));}
     @Override public void onBackPressed(){
         boolean phoneMode=getSharedPreferences("geesat_playlists",MODE_PRIVATE).getInt("device_mode",0)==0;
-        if(phoneMode&&screen!=0){screen=0;showScreen();return;}
+        if(phoneMode){
+            // Mobile Back: full-screen -> guide -> existing browse screen.
+            if(screen==0){screen=1;showScreen();return;}
+            if(screen==1){if(fromBrowse){favoritesPrefs.edit().putBoolean("return_from_player",true).apply();finish();return;}screen=0;showScreen();return;}
+            if(screen==2){screen=1;showScreen();return;}
+        }
         String kind=getIntent().getStringExtra("kind");
         if(returnToPriorScreenAfterFavorite){returnToPriorScreenAfterFavorite=false;screen=2;showScreen();return;}
         if(kind!=null&&!"Live TV".equals(kind)){favoritesPrefs.edit().putBoolean("return_from_player",true).apply();finish();return;}
