@@ -641,7 +641,7 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
         if(returnFromTrailer||prefs.getBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false)){String savedPlaylist=prefs.getString(PREF_RETURN_PLAYLIST_NAME,prefs.getString("last_playlist_name",""));activeBrowseSection="Movies";if(currentPlaylist!=null&&currentStreams!=null){returnFromTrailer=false;prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).remove(PREF_RETURN_PLAYLIST_NAME).putString("last_browse_section","Movies").apply();browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}if(!savedPlaylist.isEmpty()){for(Playlist playlist:playlists)if(playlist.name.equals(savedPlaylist)){returnFromTrailer=true;loadPlaylist(playlist);return;}}returnFromTrailer=true;}
-        if(browsingScreen&&browsePanel!=null){refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
+        if(browsingScreen&&browsePanel!=null){resumeBrowsePlayback();refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){resumeBrowsePlayback();refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
     }
 
     @Override public void onBackPressed(){
@@ -713,6 +713,15 @@ public class MainActivity extends AppCompatActivity {
         int resumeIndex=java.util.Arrays.asList(kinds).indexOf(returnSection);if(resumeIndex>=0){section.setSelection(resumeIndex);returnSection="Live TV";}
         render.run();browsingScreen=true;setContentView(panel);
         if(autoResumeLastChannel){autoResumeLastChannel=false;final String savedUrl=prefs.getString("last_live_channel_url","");final String savedTitle=prefs.getString("last_live_channel_title","");Stream resume=null;for(Stream candidate:streams)if("Live TV".equals(candidate.kind)&&((!savedUrl.isEmpty()&&savedUrl.equals(candidate.url))||(!savedTitle.isEmpty()&&savedTitle.equals(candidate.name)))){resume=candidate;break;}if(resume==null)for(Stream candidate:streams)if("Live TV".equals(candidate.kind)){resume=candidate;break;}final Stream target=resume;if(target!=null)panel.postDelayed(()->{if(!isFinishing()){activeBrowseSection="Live TV";playStream(target);}},350);}
+    }
+    private void resumeBrowsePlayback(){
+        if(sharedPlayer==null)return;
+        try{
+            if(sharedPlayer.getCurrentMediaItem()==null)return;
+            if(sharedPlayer.getPlaybackState()==androidx.media3.common.Player.STATE_IDLE)sharedPlayer.prepare();
+            if(sharedPlayer.getPlaybackState()==androidx.media3.common.Player.STATE_ENDED)sharedPlayer.seekTo(0);
+            sharedPlayer.play();
+        }catch(Exception ignored){}
     }
     private void refreshBrowsePreview(){
         if(browsePanel==null||sharedPlayer==null)return;
