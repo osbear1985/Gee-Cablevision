@@ -1021,5 +1021,11 @@ public class MainActivity extends AppCompatActivity {
     }
     private String safeEncode(String s){try{return enc(s);}catch(Exception e){return s;}}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
+    private void stopAllPlayback(){
+        try{if(sharedCastPlayer!=null){sharedCastPlayer.pause();sharedCastPlayer.stop();}}catch(Exception ignored){}
+        try{if(sharedPlayer!=null){sharedPlayer.pause();sharedPlayer.stop();}}catch(Exception ignored){}
+    }
+    @Override public void onUserLeaveHint(){stopAllPlayback();super.onUserLeaveHint();}
+    @Override protected void onStop(){if(isFinishing())stopAllPlayback();super.onStop();}
+    @Override protected void onDestroy(){if(isFinishing())stopAllPlayback();io.shutdownNow();super.onDestroy();}
 }
