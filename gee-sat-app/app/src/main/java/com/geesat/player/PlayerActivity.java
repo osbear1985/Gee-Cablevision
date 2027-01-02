@@ -317,7 +317,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
         if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&screen==1&&(event.getKeyCode()==android.view.KeyEvent.KEYCODE_DPAD_CENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)&&event.getRepeatCount()>0){showGuideFavoriteAction();return true;}
-        if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&screen==0&&(event.getKeyCode()==android.view.KeyEvent.KEYCODE_DPAD_CENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)){showLiveInfoOverlay();return true;}
+        if(event.getAction()==android.view.KeyEvent.ACTION_DOWN&&screen==0&&"Live TV".equals(getIntent().getStringExtra("kind"))&&(event.getKeyCode()==android.view.KeyEvent.KEYCODE_DPAD_CENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER||event.getKeyCode()==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)){showLiveInfoOverlay();return true;}
         return super.dispatchKeyEvent(event);
     }
     private long epoch(JSONObject o,String primary,String fallback){
@@ -378,6 +378,11 @@ public class PlayerActivity extends AppCompatActivity {
                 // TV mode uses the existing speaker/audio-track icon; no extra gear button.
                 audioButton.setFocusable(true);
                 audioButton.setFocusableInTouchMode(true);
+                audioButton.setNextFocusLeftId(audioButton.getId());
+                audioButton.setNextFocusRightId(audioButton.getId());
+                audioButton.setNextFocusUpId(audioButton.getId());
+                audioButton.setNextFocusDownId(audioButton.getId());
+                audioButton.setOnFocusChangeListener((v,focused)->audioButton.setBackgroundColor(focused?0xDD0879B9:0x66000000));
                 audioButton.setContentDescription("Change audio language");
                 audioButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             }
