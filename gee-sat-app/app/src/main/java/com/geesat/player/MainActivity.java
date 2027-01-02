@@ -678,8 +678,35 @@ public class MainActivity extends AppCompatActivity {
                     reopenStreamsAfterPlayer=true;
                     startActivity(in);
                 }else{
-                    browsingScreen=false;
-                    setContentView(playlistManagerView);
+                    // A missing current media item must not discard the active
+                    // playlist and send VOD playback back to Playlist Manager.
+                    // Rebuild the current content browser whenever its data is
+                    // still available, and restore the selected series detail.
+                    if(currentPlaylist!=null&&currentStreams!=null){
+                        browsingScreen=true;
+                        if("Series".equals(activeBrowseSection)&&currentSeriesDetail!=null){
+                            openSeries(currentSeriesDetail);
+                        }else{
+                            showStreams(currentPlaylist,currentStreams);
+                        }
+                    }else{
+                        String savedPlaylist=prefs.getString("last_playlist_name","");
+                        boolean restored=false;
+                        if(!savedPlaylist.isEmpty()){
+                            for(Playlist saved:playlists){
+                                if(saved.name.equals(savedPlaylist)){
+                                    browsingScreen=false;
+                                    loadPlaylist(saved);
+                                    restored=true;
+                                    break;
+                                }
+                            }
+                        }
+                        if(!restored){
+                            browsingScreen=false;
+                            setContentView(playlistManagerView);
+                        }
+                    }
                 }
             }
             return;

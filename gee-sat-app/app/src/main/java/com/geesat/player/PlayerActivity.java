@@ -551,7 +551,12 @@ public class PlayerActivity extends AppCompatActivity {
             try{
                 androidx.media3.common.TrackSelectionParameters.Builder builder=target.getTrackSelectionParameters().buildUpon().clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
                 if(overrides.get(which)!=null)builder.addOverride(overrides.get(which));
+                // Track changes can briefly reconfigure the audio renderer,
+                // especially when moving between stereo and 5.1 formats. Keep
+                // the current play intent so TV playback does not remain paused.
+                boolean resumeAfterSwitch=target.getPlayWhenReady();
                 target.setTrackSelectionParameters(builder.build());
+                if(resumeAfterSwitch)target.play();
                 dialog.dismiss();toast("Audio: "+labels.get(which));
             }catch(Exception error){toast("This audio track could not be selected on this stream.");}
         }).setNegativeButton("CLOSE",null).show();
