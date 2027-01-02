@@ -386,7 +386,7 @@ public class PlayerActivity extends AppCompatActivity {
             buildCategories();
             LinearLayout phoneMenu=new LinearLayout(this);phoneMenu.setOrientation(LinearLayout.HORIZONTAL);phoneMenu.setGravity(Gravity.CENTER_VERTICAL);phoneMenu.setPadding(dp(6),dp(5),dp(6),dp(5));phoneMenu.setBackgroundColor(0xDD102036);
             root.addView(phoneMenu,new LinearLayout.LayoutParams(-1,dp(58)));
-            Button fullScreen=quickButton("FULL SCREEN");phoneMenu.addView(fullScreen,new LinearLayout.LayoutParams(0,-1,1));fullScreen.setOnClickListener(v->{screen=0;showScreen();});
+            Button mainScreen=quickButton("MAIN SCREEN");phoneMenu.addView(mainScreen,new LinearLayout.LayoutParams(0,-1,1));mainScreen.setOnClickListener(v->finish());
             Button guide=quickButton("TV GUIDE");phoneMenu.addView(guide,new LinearLayout.LayoutParams(0,-1,1));guide.setOnClickListener(v->{screen=1;showScreen();});
             Button search=quickButton("SEARCH");phoneMenu.addView(search,new LinearLayout.LayoutParams(0,-1,1));search.setOnClickListener(v->{MainActivity.returnSection="Live TV";finish();});
             Button update=quickButton("UPDATE");phoneMenu.addView(update,new LinearLayout.LayoutParams(0,-1,1));update.setOnClickListener(v->requestPlaylistRefresh());
