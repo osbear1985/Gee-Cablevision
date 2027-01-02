@@ -712,5 +712,5 @@ public class PlayerActivity extends AppCompatActivity {
         try{if(MainActivity.sharedPlayer!=null){MainActivity.sharedPlayer.pause();MainActivity.sharedPlayer.stop();}}catch(Exception ignored){}
     }
     @Override public void onUserLeaveHint(){stopAllPlayback();super.onUserLeaveHint();}
-    @Override protected void onStop(){if(isFinishing())stopAllPlayback();super.onStop();}
+    @Override protected void onStop(){super.onStop();}
 }
