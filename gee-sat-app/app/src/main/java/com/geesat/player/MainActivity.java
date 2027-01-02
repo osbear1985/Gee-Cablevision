@@ -78,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean reopenStreamsAfterPlayer=false;
     private boolean browsingScreen=false;
     private boolean browsingSeriesDetail=false;
+    private Stream currentSeriesDetail=null;
     private boolean returnFromTrailer=false;
     private static final String PREF_RETURN_TO_MOVIES_AFTER_TRAILER="return_to_movies_after_trailer";
     private static final String PREF_RETURN_PLAYLIST_NAME="return_to_movies_playlist_name";
@@ -641,7 +642,15 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if(reopenStreamsAfterPlayer)reopenStreamsAfterPlayer=false;
         if(returnFromTrailer||prefs.getBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false)){String savedPlaylist=prefs.getString(PREF_RETURN_PLAYLIST_NAME,prefs.getString("last_playlist_name",""));activeBrowseSection="Movies";if(currentPlaylist!=null&&currentStreams!=null){returnFromTrailer=false;prefs.edit().putBoolean(PREF_RETURN_TO_MOVIES_AFTER_TRAILER,false).remove(PREF_RETURN_PLAYLIST_NAME).putString("last_browse_section","Movies").apply();browsingScreen=true;showStreams(currentPlaylist,currentStreams);return;}if(!savedPlaylist.isEmpty()){for(Playlist playlist:playlists)if(playlist.name.equals(savedPlaylist)){returnFromTrailer=true;loadPlaylist(playlist);return;}}returnFromTrailer=true;}
-        if(browsingScreen&&browsePanel!=null){resumeBrowsePlayback();refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen){resumeBrowsePlayback();refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen)updateBrowseEpgSummary();},1800);}
+        if(browsingSeriesDetail&&currentSeriesDetail!=null){
+            // Rebuild the episode screen after returning from an episode player.
+            // Keep the series detail view and selected browse section instead of
+            // falling back to the live-channel browser.
+            activeBrowseSection="Series";
+            openSeries(currentSeriesDetail);
+            return;
+        }
+        if(browsingScreen&&browsePanel!=null){resumeBrowsePlayback();refreshBrowsePreview();updateBrowseEpgSummary();new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen&&!browsingSeriesDetail){resumeBrowsePlayback();refreshBrowsePreview();updateBrowseEpgSummary();}},500);new android.os.Handler(getMainLooper()).postDelayed(()->{if(browsingScreen&&!browsingSeriesDetail)updateBrowseEpgSummary();},1800);}
     }
 
     @Override public void onBackPressed(){
@@ -980,9 +989,12 @@ public class MainActivity extends AppCompatActivity {
                 .create()));
         });
     }
-    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(MINT);back.setOnClickListener(v->{browsingSeriesDetail=false;activeBrowseSection="Series";if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
+    private void addSeriesBackButton(LinearLayout box,Stream series){Button back=new Button(this);back.setText("‹  BACK TO SERIES");back.setAllCaps(false);back.setTextColor(Color.WHITE);back.setBackgroundColor(MINT);back.setOnClickListener(v->{browsingSeriesDetail=false;currentSeriesDetail=null;activeBrowseSection="Series";returnSection="Series";if(currentPlaylist!=null&&currentStreams!=null)showStreams(currentPlaylist,currentStreams);else onBackPressed();});box.addView(back,0,new LinearLayout.LayoutParams(-1,48));}
     private void openSeries(Stream series){
         browsingSeriesDetail=true;
+        currentSeriesDetail=series;
+        activeBrowseSection="Series";
+        returnSection="Series";
         if(series.episodes!=null){
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
             addSeriesBackButton(box,series);
@@ -1022,7 +1034,7 @@ public class MainActivity extends AppCompatActivity {
         Runnable render=()->{
             rows.removeAllViews();String key=(String)season.getSelectedItem();JSONArray list=episodes.optJSONArray(key);if(list==null)return;
             for(int i=0;i<list.length();i++){JSONObject ep=list.optJSONObject(i);if(ep==null)continue;String id=ep.optString("id");String ext=ep.optString("container_extension","mp4");String label=ep.optString("title","Episode "+ep.optString("episode_num",String.valueOf(i+1)));String url=(series.streamBase==null||series.streamBase.isEmpty()?series.server:series.streamBase)+"/series/"+android.net.Uri.encode(series.user)+"/"+android.net.Uri.encode(series.pass)+"/"+android.net.Uri.encode(id)+"."+ext;
-                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->{item.setBackground(focusBackground(focused));if(focused){int top=item.getTop(),bottom=item.getBottom();if(top<scroll.getScrollY())scroll.smoothScrollTo(0,top);else if(bottom>scroll.getScrollY()+scroll.getHeight())scroll.smoothScrollTo(0,bottom-scroll.getHeight());}});rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));
+                TextView item=text("▶  "+label,15,Color.WHITE);item.setPadding(8,14,8,14);item.setFocusable(true);item.setFocusableInTouchMode(true);item.setClickable(true);item.setBackground(focusBackground(false));item.setOnFocusChangeListener((v,focused)->{item.setBackground(focusBackground(focused));if(focused){int top=item.getTop(),bottom=item.getBottom();if(top<scroll.getScrollY())scroll.smoothScrollTo(0,top);else if(bottom>scroll.getScrollY()+scroll.getHeight())scroll.smoothScrollTo(0,bottom-scroll.getHeight());}});rows.addView(item,match(-2));item.setOnClickListener(v->playUrl(url,series.name+" — "+label));item.setOnKeyListener((v,key,event)->{if((key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER)&&event.getAction()==KeyEvent.ACTION_UP){v.performClick();return true;}return false;});
             }
         };
         season.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){render.run();}});
