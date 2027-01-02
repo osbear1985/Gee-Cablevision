@@ -372,20 +372,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);
                 if(castButton!=null)castButton.setVisibility(controlVisibility);
             }));
-            ImageButton audioButton=new ImageButton(this);audioButton.setImageResource(android.R.drawable.ic_lock_silent_mode_off);audioButton.setColorFilter(Color.WHITE);audioButton.setBackgroundColor(0x66000000);audioButton.setAlpha(0.88f);audioButton.setContentDescription("Audio language and track selection");android.widget.FrameLayout.LayoutParams audioParams=new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);audioParams.setMargins(dp(18),dp(18),0,0);videoStage.addView(audioButton,audioParams);audioButton.setOnClickListener(v->showAudioTrackPicker());
-            playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);audioButton.setVisibility(controlVisibility);}));
-            if(!phoneMode){
-                // TV mode uses the existing speaker/audio-track icon; no extra gear button.
-                audioButton.setFocusable(true);
-                audioButton.setFocusableInTouchMode(true);
-                audioButton.setNextFocusLeftId(audioButton.getId());
-                audioButton.setNextFocusRightId(audioButton.getId());
-                audioButton.setNextFocusUpId(audioButton.getId());
-                audioButton.setNextFocusDownId(audioButton.getId());
-                audioButton.setOnFocusChangeListener((v,focused)->audioButton.setBackgroundColor(focused?0xDD0879B9:0x66000000));
-                audioButton.setContentDescription("Change audio language");
-                audioButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            }
+            playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);}));
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
             buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
@@ -458,7 +445,7 @@ public class PlayerActivity extends AppCompatActivity {
         if("General".equals(section)){String[] names={"Auto start app on boot","Auto start app on wake from sleep","Turn on last channel on app start","Switch to picture-in-picture on Home","Confirm exit with second Back press"};String[] keys={"auto_start_boot","auto_start_wake","resume_last_channel","pip_on_home","confirm_exit"};LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);for(int i=0;i<names.length;i++){final String key=keys[i];Switch sw=new Switch(this);sw.setText(names[i]);sw.setTextColor(Color.WHITE);sw.setPadding(12,10,12,10);sw.setChecked(prefs.getBoolean(key,i==2));sw.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());box.addView(sw);}showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle("General").setView(box).setPositiveButton("DONE",null).create());return;}
         if("TV Guide".equals(section)){String[] names={"Update EPG on app start","Update on playlist change","Update EPG now","Clear TV guide"};showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle(section).setItems(names,(d,w)->{if(w==2)toast("Refresh the playlist to reload provider EPG.");else if(w==3){MainActivity.epgByChannel.clear();toast("TV guide cache cleared");}else{String k=w==0?"update_epg_start":"update_epg_playlist";prefs.edit().putBoolean(k,!prefs.getBoolean(k,true)).apply();}}).setNegativeButton("CLOSE",null).create());return;}
         if("Guide Appearance".equals(section)){manageCategories();return;}
-        if("Playback".equals(section)){showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle(section).setItems(new String[]{"Cycle aspect ratio","Retry unavailable live channels","Keep screen awake"},(d,w)->{if(w==0)cycleAspectRatio();else toast("This playback behavior is already controlled by the player.");}).setNegativeButton("CLOSE",null).create());return;}
+        if("Playback".equals(section)){showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle(section).setItems(new String[]{"Audio / Language","Cycle aspect ratio","Retry unavailable live channels","Keep screen awake"},(d,w)->{if(w==0)showAudioTrackPicker();else if(w==1)cycleAspectRatio();else toast("This playback behavior is already controlled by the player.");}).setNegativeButton("CLOSE",null).create());return;}
         if("Remote Control".equals(section)){showTranslucentDialog(new android.app.AlertDialog.Builder(this).setTitle(section).setMessage("TV mode: UP opens the channel guide. DOWN opens the quick menu. LEFT and RIGHT change channels.").setPositiveButton("OK",null).create());return;}
         if("Parental Controls".equals(section)){openParentalControls();return;}
         if("View Sports Guide".equals(section))openSportsGuide();
@@ -529,7 +516,19 @@ public class PlayerActivity extends AppCompatActivity {
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private void showAudioTrackPicker(){
-        androidx.media3.common.Tracks tracks=player.getCurrentTracks();
+        // Read and apply audio overrides on the local ExoPlayer. CastPlayer can
+        // expose remote track metadata for some VOD items but cannot reliably
+        // apply local TrackSelectionOverrides to every receiver/stream.
+        androidx.media3.common.Player audioPlayer=player;
+        try{
+            if(MainActivity.sharedPlayer!=null
+                    && player.getDeviceInfo().playbackType!=androidx.media3.common.DeviceInfo.PLAYBACK_TYPE_REMOTE){
+                audioPlayer=MainActivity.sharedPlayer;
+            }
+        }catch(Exception ignored){
+            if(MainActivity.sharedPlayer!=null)audioPlayer=MainActivity.sharedPlayer;
+        }
+        androidx.media3.common.Tracks tracks=audioPlayer.getCurrentTracks();
         ArrayList<String> labels=new ArrayList<>();ArrayList<androidx.media3.common.TrackSelectionOverride> overrides=new ArrayList<>();
         labels.add("AUTO / DEFAULT");overrides.add(null);
         for(androidx.media3.common.Tracks.Group group:tracks.getGroups()){
@@ -546,12 +545,15 @@ public class PlayerActivity extends AppCompatActivity {
         }
         if(labels.size()==1){showTranslucentAudioMessage("No alternate audio tracks are available for this stream.");return;}
         int selected=0;
-        for(int i=1;i<overrides.size();i++)if(overrides.get(i)!=null&&player.getTrackSelectionParameters().overrides.containsValue(overrides.get(i))){selected=i;break;}
-        final int initial=selected;
-        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setSingleChoiceItems(labels.toArray(new String[0]),initial,(dialog,which)->{
-            androidx.media3.common.TrackSelectionParameters.Builder builder=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
-            if(overrides.get(which)!=null)builder.addOverride(overrides.get(which));
-            player.setTrackSelectionParameters(builder.build());dialog.dismiss();toast("Audio: "+labels.get(which));
+        for(int i=1;i<overrides.size();i++)if(overrides.get(i)!=null&&audioPlayer.getTrackSelectionParameters().overrides.containsValue(overrides.get(i))){selected=i;break;}
+        final androidx.media3.common.Player target=audioPlayer;
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setSingleChoiceItems(labels.toArray(new String[0]),selected,(dialog,which)->{
+            try{
+                androidx.media3.common.TrackSelectionParameters.Builder builder=target.getTrackSelectionParameters().buildUpon().clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO);
+                if(overrides.get(which)!=null)builder.addOverride(overrides.get(which));
+                target.setTrackSelectionParameters(builder.build());
+                dialog.dismiss();toast("Audio: "+labels.get(which));
+            }catch(Exception error){toast("This audio track could not be selected on this stream.");}
         }).setNegativeButton("CLOSE",null).show();
     }
     private void showTranslucentAudioMessage(String message){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("AUDIO / LANGUAGE").setMessage(message).setPositiveButton("OK",null).show();}
