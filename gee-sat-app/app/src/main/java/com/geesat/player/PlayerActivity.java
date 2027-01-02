@@ -374,7 +374,22 @@ public class PlayerActivity extends AppCompatActivity {
             }));
             ImageButton audioButton=new ImageButton(this);audioButton.setImageResource(android.R.drawable.ic_lock_silent_mode_off);audioButton.setColorFilter(Color.WHITE);audioButton.setBackgroundColor(0x66000000);audioButton.setAlpha(0.88f);audioButton.setContentDescription("Audio language and track selection");android.widget.FrameLayout.LayoutParams audioParams=new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT);audioParams.setMargins(dp(18),dp(18),0,0);videoStage.addView(audioButton,audioParams);audioButton.setOnClickListener(v->showAudioTrackPicker());
             playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility->{int controlVisibility=visibility==View.VISIBLE?View.VISIBLE:View.INVISIBLE;if(aspectButton!=null)aspectButton.setVisibility(controlVisibility);if(castButton!=null)castButton.setVisibility(controlVisibility);audioButton.setVisibility(controlVisibility);}));
-            if(!phoneMode){View playbackSettings=playerView.findViewById(androidx.media3.ui.R.id.exo_settings);if(playbackSettings!=null){playbackSettings.setFocusable(true);playbackSettings.setFocusableInTouchMode(true);playbackSettings.setContentDescription("Playback settings");playbackSettings.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);}}
+            if(!phoneMode){
+                // Dedicated focusable target for the TV playback settings gear.
+                ImageButton tvSettingsButton=new ImageButton(this);
+                tvSettingsButton.setImageResource(android.R.drawable.ic_menu_preferences);
+                tvSettingsButton.setColorFilter(Color.WHITE);
+                tvSettingsButton.setBackgroundColor(0x99091424);
+                tvSettingsButton.setPadding(dp(12),dp(12),dp(12),dp(12));
+                tvSettingsButton.setContentDescription("Settings");
+                tvSettingsButton.setFocusable(true);
+                tvSettingsButton.setFocusableInTouchMode(true);
+                tvSettingsButton.setOnClickListener(v->openSettingsMenu());
+                android.widget.FrameLayout.LayoutParams settingsParams=new android.widget.FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.RIGHT);
+                settingsParams.setMargins(0,0,dp(18),dp(18));
+                videoStage.addView(tvSettingsButton,settingsParams);
+                tvSettingsButton.bringToFront();
+            }
             root.addView(videoStage,new LinearLayout.LayoutParams(-1,-1));
             buildLiveInfoOverlay(videoStage);if(isLiveTvPlayback())showLiveInfoOverlay();
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);return;}
